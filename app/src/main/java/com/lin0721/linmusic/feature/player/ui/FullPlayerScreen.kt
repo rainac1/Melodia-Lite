@@ -1,5 +1,8 @@
 package com.lin0721.linmusic.feature.player.ui
 
+import android.widget.Toast
+import com.lin0721.linmusic.core.source.MusicPlatform
+import com.lin0721.linmusic.feature.localmusic.ui.rememberLocalLikeTarget
 import kotlinx.coroutines.flow.flowOf
 import com.lin0721.linmusic.core.preferences.PlayerCardEntries
 import com.lin0721.linmusic.core.plugin.LocalPluginCards
@@ -8,6 +11,8 @@ import com.lin0721.linmusic.core.plugin.PlayerLayoutArea
 import com.lin0721.linmusic.core.plugin.LocalLayoutCoverColors
 import com.lin0721.linmusic.core.plugin.LocalLayoutEnvironment
 import com.lin0721.linmusic.core.plugin.LocalPlayerLayouts
+import com.lin0721.linmusic.core.plugin.LayoutHeader
+import com.lin0721.linmusic.core.plugin.LayoutNodeType
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -23,6 +28,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import com.lin0721.linmusic.core.comment.domain.CommentFloorState
 import com.lin0721.linmusic.core.comment.ui.CommentFloorScreen
 import com.lin0721.linmusic.core.comment.ui.CommentFullScreen
+import com.lin0721.linmusic.core.comment.ui.CommentsState
 import com.lin0721.linmusic.core.ui.skin.CoverGroup
 import com.lin0721.linmusic.core.ui.skin.isCoverBackdrop
 import com.lin0721.linmusic.core.ui.theme.ImmersiveTheme
@@ -43,13 +49,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import com.lin0721.linmusic.core.ui.back.MelodiaDismissBackHandler
+import com.lin0721.linmusic.core.ui.back.backDismissPreview
+import com.lin0721.linmusic.core.ui.back.rememberBackDismissState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
@@ -57,15 +68,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lin0721.linmusic.core.download.ui.DownloadQualityPickerSheet
 import com.lin0721.linmusic.core.lanlink.PlaybackTarget
 import com.lin0721.linmusic.core.lanlink.RoutingPlaybackController
+import com.lin0721.linmusic.core.model.composePlaybackInfoLabel
 import com.lin0721.linmusic.core.model.playbackQualityLabel
+import com.lin0721.linmusic.core.model.playbackSourceLabel
 import com.lin0721.linmusic.core.player.NowPlaying
 import com.lin0721.linmusic.core.player.PlaybackController
 import com.lin0721.linmusic.core.player.PlayerManager
 import com.lin0721.linmusic.core.player.normalizeFullPlayerCoverUrl
 import com.lin0721.linmusic.core.player.rememberQueueItemCoverUrl
+import com.lin0721.linmusic.core.platform.AlbumId
+import com.lin0721.linmusic.core.platform.ArtistId
 import com.lin0721.linmusic.core.ui.components.ArtistPickerEntry
 import com.lin0721.linmusic.core.ui.components.CollectPromptEffect
 import com.lin0721.linmusic.core.ui.components.ArtistPickerSheet
+import com.lin0721.linmusic.core.ui.components.CoverPreviewBounds
+import com.lin0721.linmusic.core.ui.components.LocalCoverPreview
 import com.lin0721.linmusic.core.ui.components.SwipeQueueTarget
 import com.lin0721.linmusic.core.ui.components.SwipeToSkipCover
 import com.lin0721.linmusic.core.ui.components.ToastManager
@@ -83,6 +100,9 @@ import com.lin0721.linmusic.core.ui.theme.melodiaStatusBarTopPadding
 import com.lin0721.linmusic.core.ui.theme.rememberMelodiaOrientationClass
 import com.lin0721.linmusic.core.ui.theme.LocalMelodiaPlayerPanelAtStart
 import com.lin0721.linmusic.core.player.PlaySource
+import com.lin0721.linmusic.core.player.PodcastSpeedPolicy
+import com.lin0721.linmusic.core.player.QueueSourceDestination
+import com.lin0721.linmusic.core.player.resolveQueueSourceDestination
 import com.lin0721.linmusic.core.preferences.SettingsPreferences
 import com.lin0721.linmusic.core.ui.theme.uiTween
 import dev.chrisbanes.haze.HazeState
@@ -110,7 +130,11 @@ fun FullPlayerScreen(
     isPlayerOpen: Boolean,
     onArtistClick: (Long) -> Unit,
     onAlbumClick: (Long) -> Unit,
+    onKugouArtistClick: (String) -> Unit = {},
+    onKugouAlbumClick: (String) -> Unit = {},
     onPlaylistClick: (Long) -> Unit = {},
+    onPlaylistEntityClick: (String, Boolean) -> Unit = { _, _ -> },
+    onRadioClick: (Long) -> Unit = {},
     onNavigateToProfile: (Long) -> Unit = {},
     onDragClose: (Float, Float) -> Unit = { _, _ -> },
     // 手机全屏：封面按可用高度收缩，快捷操作行需让开导航栏
@@ -146,7 +170,11 @@ fun FullPlayerScreen(
             isPlayerOpen = isPlayerOpen,
             onArtistClick = onArtistClick,
             onAlbumClick = onAlbumClick,
+            onKugouArtistClick = onKugouArtistClick,
+            onKugouAlbumClick = onKugouAlbumClick,
             onPlaylistClick = onPlaylistClick,
+            onPlaylistEntityClick = onPlaylistEntityClick,
+            onRadioClick = onRadioClick,
             onNavigateToProfile = onNavigateToProfile,
             onDragClose = onDragClose,
             fitCoverAboveNavigationBar = fitCoverAboveNavigationBar,
@@ -178,7 +206,11 @@ private fun FullPlayerScreenContent(
     isPlayerOpen: Boolean,
     onArtistClick: (Long) -> Unit,
     onAlbumClick: (Long) -> Unit,
+    onKugouArtistClick: (String) -> Unit = {},
+    onKugouAlbumClick: (String) -> Unit = {},
     onPlaylistClick: (Long) -> Unit = {},
+    onPlaylistEntityClick: (String, Boolean) -> Unit = { _, _ -> },
+    onRadioClick: (Long) -> Unit = {},
     onNavigateToProfile: (Long) -> Unit = {},
     onDragClose: (Float, Float) -> Unit = { _, _ -> },
     // 手机全屏：封面按可用高度收缩，快捷操作行需让开导航栏
@@ -203,6 +235,8 @@ private fun FullPlayerScreenContent(
     if (currentTrack == null) return
 
     val context = LocalContext.current
+    val coverPreview = LocalCoverPreview.current
+    val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val viewModel: PlayerViewModel = koinViewModel()
     val settingsPreferences: SettingsPreferences = koinInject()
@@ -210,7 +244,10 @@ private fun FullPlayerScreenContent(
     val playerManager: PlayerManager = koinInject()
     val routingController: RoutingPlaybackController = koinInject()
     val activeTarget by routingController.activeTarget.collectAsStateWithLifecycle()
+    val dlnaCastManager: com.lin0721.linmusic.core.dlna.DlnaCastManager = koinInject()
+    val dlnaTarget by dlnaCastManager.target.collectAsStateWithLifecycle()
     val remoteDeviceName = (activeTarget as? PlaybackTarget.Remote)?.peer?.deviceName
+        ?: (dlnaTarget as? com.lin0721.linmusic.core.dlna.DlnaCastManager.CastTarget.Dlna)?.device?.friendlyName
     val songDetailState by viewModel.songDetailState.collectAsStateWithLifecycle()
     val songDetail = songDetailState.songDetail
     // 大播放按钮专用：弱网缓冲期间也要立刻显示"暂停中"图标，不能等音频真正流出的 isPlaying；
@@ -223,11 +260,20 @@ private fun FullPlayerScreenContent(
     val sleepTimerRemaining by viewModel.sleepTimerRemaining.collectAsStateWithLifecycle()
     val commentsState by viewModel.commentsState.collectAsStateWithLifecycle()
     val activeQuality by viewModel.activeQuality.collectAsStateWithLifecycle()
+    val playbackSpeed by viewModel.playerManager.playbackSpeed.collectAsStateWithLifecycle()
+    val exclusiveOutput by settingsPreferences.exclusiveOutput.collectAsStateWithLifecycle(false)
+    val defaultDownloadQuality by viewModel.defaultDownloadQuality.collectAsStateWithLifecycle()
+    val askDownloadQuality by viewModel.askDownloadQuality.collectAsStateWithLifecycle()
     val collectState by viewModel.collectState.collectAsStateWithLifecycle()
     val playMode by viewModel.playerManager.playMode.collectAsStateWithLifecycle()
+    val playerButtonLayout by viewModel.playerButtonLayout.collectAsStateWithLifecycle()
+    val intelligencePreferred by viewModel.playerManager.intelligencePreferred.collectAsStateWithLifecycle()
     val queue by viewModel.playerManager.queue.collectAsStateWithLifecycle()
     val currentQueueIndex by viewModel.playerManager.currentIndex.collectAsStateWithLifecycle()
     val currentQueueItem by viewModel.playerManager.currentQueueItem.collectAsStateWithLifecycle()
+    val onDislikeNotSupported: () -> Unit = {
+        Toast.makeText(context, "仅私人 FM 支持不喜欢", Toast.LENGTH_SHORT).show()
+    }
     val previousQueueItem by viewModel.playerManager.previousQueueItem.collectAsStateWithLifecycle()
     val nextQueueItem by viewModel.playerManager.nextQueueItem.collectAsStateWithLifecycle()
     var showQueueSheet by remember { mutableStateOf(false) }
@@ -239,24 +285,56 @@ private fun FullPlayerScreenContent(
     val composerState by viewModel.composerState.collectAsStateWithLifecycle()
     val floorState by viewModel.floorState.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
+    val isHeartModeAvailable = userProfile != null &&
+        (currentQueueItem == null || currentQueueItem?.effectivePlatform == MusicPlatform.NETEASE)
+    val kugouAccount by viewModel.kugouAccount.collectAsStateWithLifecycle()
     var collectSongId by remember { mutableStateOf<Long?>(null) }
-    // 未收藏一键喜欢，已收藏打开加入歌单弹窗
+    val localLike = rememberLocalLikeTarget(currentQueueItem?.takeIf { it.radioId == 0L }?.localUri)
+    val effectiveSongDetailState = if (localLike != null) {
+        songDetailState.copy(isLiked = localLike.isLiked)
+    } else {
+        songDetailState
+    }
+    // 未收藏一键喜欢，已收藏打开加入歌单弹窗；本地库曲目直接走本地喜欢
     val openCollectSheet: (Long) -> Unit = { songId ->
         collectSongId = songId
         viewModel.prepareCollectDialog(songId)
     }
     val onCollectButtonClick: () -> Unit = {
-        currentTrack.mediaId.toLongOrNull()?.let { songId ->
-            if (songDetailState.isLiked) openCollectSheet(songId) else viewModel.quickLike(songId)
+        if (localLike != null) {
+            localLike.toggle()
+        } else {
+            currentTrack.mediaId.toLongOrNull()?.let { songId ->
+                if (songDetailState.isLiked) openCollectSheet(songId) else viewModel.quickLike(songId)
+            }
         }
     }
     CollectPromptEffect(viewModel.collectPromptEvent, openCollectSheet)
     var showOutputDeviceSheet by remember { mutableStateOf(false) }
     var showDownloadQualitySheet by remember { mutableStateOf(false) }
+    var showSpeedSheet by remember { mutableStateOf(false) }
     var showCardEditorSheet by remember { mutableStateOf(false) }
     var artistPickerEntries by remember { mutableStateOf<List<ArtistPickerEntry>>(emptyList()) }
     // 歌手入口统一走这里：单歌手直接跳转，多歌手弹选择面板（头像优先取已加载的歌手卡片资料）
-    val openSongArtist: () -> Unit = {
+    // 酷狗曲目的艺人卡片与艺人专辑携带酷狗 id，转成规范 id 走酷狗页面
+    val cardArtistClick: (Long) -> Unit = { id ->
+        if (songDetailState.kugouLinks != null) onKugouArtistClick(ArtistId.kugou(id.toString()).canonical) else onArtistClick(id)
+    }
+    val cardAlbumClick: (Long) -> Unit = { id ->
+        if (songDetailState.kugouLinks != null) onKugouAlbumClick(AlbumId.kugou(id.toString()).canonical) else onAlbumClick(id)
+    }
+    val openSongArtist: () -> Unit = openSongArtist@{
+        // 酷狗曲目歌手用规范 id 跳转，没有歌手 id 时不响应
+        songDetailState.kugouLinks?.let { links ->
+            when (links.artists.size) {
+                0 -> Unit
+                1 -> onKugouArtistClick(links.artists.first().entityId)
+                else -> artistPickerEntries = links.artists.map { artist ->
+                    ArtistPickerEntry(id = 0L, name = artist.name, entityId = artist.entityId)
+                }
+            }
+            return@openSongArtist
+        }
         val avatars = songDetailState.artists.associate { it.artistId to it.artistDetail?.avatar }
         val artists = songDetail?.ar.orEmpty()
             .filter { it.id > 0L }
@@ -275,7 +353,12 @@ private fun FullPlayerScreenContent(
             else -> artistPickerEntries = artists
         }
     }
-    val openSongAlbum: () -> Unit = {
+    val openSongAlbum: () -> Unit = openSongAlbum@{
+        // 酷狗曲目没有专辑 id 时不响应也不提示
+        songDetailState.kugouLinks?.let { links ->
+            links.albumEntityId?.let(onKugouAlbumClick)
+            return@openSongAlbum
+        }
         val albumId = songDetail?.al?.id ?: 0L
         if (albumId > 0L) {
             onAlbumClick(albumId)
@@ -283,12 +366,30 @@ private fun FullPlayerScreenContent(
             ToastManager.showToast("未找到专辑信息")
         }
     }
-    val openPlaylistSource: (() -> Unit)? = if (playSource?.kind == PlaySource.Kind.PLAYLIST && (playSource?.id ?: 0L) > 0L) {
-        { onPlaylistClick(playSource!!.id) }
+    val queueSourceDestination = remember(playSource, playContext, currentQueueItem) {
+        resolveQueueSourceDestination(playSource, playContext, currentQueueItem)
+    }
+    val openPlaylistSource: (() -> Unit)? = queueSourceDestination?.let { dest ->
+        {
+            when (dest) {
+                is QueueSourceDestination.Playlist -> if (dest.isAlbum) onAlbumClick(dest.id) else onPlaylistClick(dest.id)
+                is QueueSourceDestination.PlaylistEntity -> onPlaylistEntityClick(dest.entityId, dest.isAlbum)
+                is QueueSourceDestination.Radio -> onRadioClick(dest.radioId)
+            }
+        }
+    }
+    val podcast by viewModel.podcastState.collectAsStateWithLifecycle()
+    val openSpeedPicker: (() -> Unit)? = if (podcast.isPodcast) {
+        { showSpeedSheet = true }
     } else {
         null
     }
-    val podcast by viewModel.podcastState.collectAsStateWithLifecycle()
+    val onSelectPodcastSpeed: (Float) -> Unit = { speed ->
+        viewModel.playerManager.setPlaybackSpeed(speed)
+        if (exclusiveOutput && PodcastSpeedPolicy.normalize(speed) != PodcastSpeedPolicy.DEFAULT_SPEED) {
+            ToastManager.showToast("USB 独占输出开启时暂不支持倍速播放")
+        }
+    }
     // 播客节目没有歌曲评论与歌手专辑信息，信息卡整体不展示
     val storedCardLayout by viewModel.fullPlayerCardLayout.collectAsStateWithLifecycle()
     val cardLayout = if (podcast.isPodcast) emptyList() else storedCardLayout
@@ -308,6 +409,9 @@ private fun FullPlayerScreenContent(
         }
     }
 
+    val commentsBackDismissState = rememberBackDismissState()
+    val commentFloorBackDismissState = rememberBackDismissState()
+
     BackHandler(enabled = showQueueSheet) {
         showQueueSheet = false
     }
@@ -320,11 +424,17 @@ private fun FullPlayerScreenContent(
         showTimerSheet = false
     }
 
-    BackHandler(enabled = showCommentsSheet) {
+    MelodiaDismissBackHandler(
+        enabled = showCommentsSheet,
+        state = commentsBackDismissState
+    ) {
         showCommentsSheet = false
     }
 
-    BackHandler(enabled = showCommentFloor) {
+    MelodiaDismissBackHandler(
+        enabled = showCommentFloor,
+        state = commentFloorBackDismissState
+    ) {
         showCommentFloor = false
     }
 
@@ -338,6 +448,10 @@ private fun FullPlayerScreenContent(
 
     BackHandler(enabled = showDownloadQualitySheet) {
         showDownloadQualitySheet = false
+    }
+
+    BackHandler(enabled = showSpeedSheet) {
+        showSpeedSheet = false
     }
 
     BackHandler(enabled = showPersonalFmModeSheet) {
@@ -357,7 +471,7 @@ private fun FullPlayerScreenContent(
 
     val title = currentTrack.title
     val artist = currentTrack.artist
-    val qualityDisplay = rememberPlaybackQualityDisplay(viewModel, currentTrack.mediaId, podcast.isPodcast)
+    val qualityDisplay = rememberPlaybackInfoDisplay(viewModel, currentTrack.mediaId, podcast.isPodcast)
     val qualityLabel = qualityDisplay?.label
     LaunchedEffect(qualityDisplay == null) {
         if (qualityDisplay == null) showQualityDetailSheet = false
@@ -399,6 +513,17 @@ private fun FullPlayerScreenContent(
     } else {
         displayedTitle = title
         displayedArtist = artist
+    }
+
+    // 优先取当前缓存规格，打开首帧直接命中内存缓存
+    val previewCoverUrl = coverUrl.ifBlank { currentTrack.artworkUri.orEmpty() }
+    val onCoverLongClick: ((CoverPreviewBounds?) -> Unit)? = if (previewCoverUrl.isNotBlank()) {
+        { bounds ->
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            coverPreview.open(previewCoverUrl, displayedTitle, bounds)
+        }
+    } else {
+        null
     }
 
     // 未匹配云端的本地歌曲只有负数占位 id，没有可复制的链接
@@ -530,7 +655,7 @@ private fun FullPlayerScreenContent(
         FullPlayerLayoutParts(
             title = displayedTitle,
             artist = displayedArtist,
-            songState = songDetailState,
+            songState = effectiveSongDetailState,
             podcast = podcast,
             colors = colors,
             coverUrl = coverUrl,
@@ -570,7 +695,16 @@ private fun FullPlayerScreenContent(
             onPlaylistClick = openPlaylistSource,
             sleepTimerActive = sleepTimerRemaining > 0L,
             onSleepTimerClick = { showTimerSheet = true },
-            onCommentsClick = { showCommentsSheet = true }
+            onCommentsClick = { showCommentsSheet = true },
+            personalFmMode = personalFmMode,
+            onPersonalFmModeClick = { showPersonalFmModeSheet = true },
+            onTrashFm = viewModel::trashCurrentFmSong,
+            onCoverLongClick = onCoverLongClick,
+            playerButtonLayout = playerButtonLayout,
+            isIntelligencePreferred = intelligencePreferred,
+            isHeartModeAvailable = isHeartModeAvailable,
+            onToggleIntelligence = viewModel.playerManager::toggleIntelligence,
+            onDislikeNotSupported = onDislikeNotSupported
         )
     } else {
         null
@@ -665,7 +799,7 @@ private fun FullPlayerScreenContent(
                             )
                         }
                     } else fullPlayerPlaybackSection(
-                        songState = songDetailState,
+                        songState = effectiveSongDetailState,
                         coverUrl = coverUrl,
                         previousCoverUrl = previousCoverUrl,
                         nextCoverUrl = nextCoverUrl,
@@ -683,6 +817,8 @@ private fun FullPlayerScreenContent(
                         playContext = playContext,
                         podcast = podcast,
                         onToggleSubscribe = viewModel::toggleSubscribe,
+                        playbackSpeed = playbackSpeed,
+                        onSpeedClick = openSpeedPicker,
                         playWhenReady = playWhenReady,
                         currentPositionProvider = currentPositionProvider,
                         duration = duration,
@@ -713,7 +849,16 @@ private fun FullPlayerScreenContent(
                         baseCoverPadding = animatedCoverPadding,
                         itemGap = animatedItemGap,
                         fillGap = if (allCardsHidden) fillGap else null,
-                        fillTail = fillTail
+                        fillTail = fillTail,
+                        onCoverLongClick = onCoverLongClick,
+                        playerButtonLayout = playerButtonLayout,
+                        isIntelligencePreferred = intelligencePreferred,
+                        isHeartModeAvailable = isHeartModeAvailable,
+                        onToggleIntelligence = viewModel.playerManager::toggleIntelligence,
+                        sleepTimerActive = sleepTimerRemaining > 0L,
+                        onSleepTimerClick = { showTimerSheet = true },
+                        onCommentsClick = { showCommentsSheet = true },
+                        onDislikeNotSupported = onDislikeNotSupported
                     )
 
                     if (showInfoCards) fullPlayerInfoSection(
@@ -724,9 +869,9 @@ private fun FullPlayerScreenContent(
                         onCommentsClick = { showCommentsSheet = true },
                         onRetryComments = viewModel::retryComments,
                         onFollowArtistClick = { artistId -> viewModel.toggleArtistFollow(artistId) },
-                        onArtistClick = onArtistClick,
+                        onArtistClick = cardArtistClick,
                         onEditCardsClick = { showCardEditorSheet = true },
-                        onAlbumClick = onAlbumClick,
+                        onAlbumClick = cardAlbumClick,
                         onSelectArtist = { index -> viewModel.selectArtist(index) }
                     )
                 }
@@ -738,7 +883,7 @@ private fun FullPlayerScreenContent(
                     showTitle = scrollMetrics.showTitleInBar && showInfoCards,
                     isPlaying = isPlaying,
                     onTogglePlay = onTogglePlay,
-                    isLiked = if (podcast.isPodcast) podcast.subscribed else songDetailState.isLiked,
+                    isLiked = if (podcast.isPodcast) podcast.subscribed else effectiveSongDetailState.isLiked,
                     isPodcast = podcast.isPodcast,
                     onToggleLike = if (podcast.isPodcast) viewModel::toggleSubscribe else onCollectButtonClick,
                     backgroundColor = themedCoverBase(colors.base),
@@ -776,7 +921,27 @@ private fun FullPlayerScreenContent(
                         .coerceIn(0f, 1f)
                 }
 
+            // 插件去掉宿主顶栏，且布局（含各变体）里没有一定看得见的收起按钮时，在左上角补一个
+            val wideHeaderHidden = pluginWideLayout?.frame?.header == LayoutHeader.NONE
+            val wideNeedsCollapse = wideHeaderHidden && pluginWideLayout != null &&
+                (listOf(pluginWideLayout.root) + pluginWideLayout.variants.map { it.root }).any { root ->
+                    pluginWideLayout.hostContent || !root.reliablyShows { it.type == LayoutNodeType.COLLAPSE_BUTTON }
+                }
             FullPlayerWideLayout(
+                showSourceBar = !wideHeaderHidden,
+                overlay = if (wideNeedsCollapse) {
+                    {
+                        FullPlayerCollapseButtons(
+                            onClose = onClose,
+                            onToggleSidebarFullscreen = onToggleSidebarFullscreen,
+                            isSidebarFullscreen = isSidebarFullscreen,
+                            modifier = Modifier.align(Alignment.TopStart).padding(horizontal = MelodiaSpacing.lg).padding(top = MelodiaSpacing.md)
+                        )
+                    }
+                } else {
+                    null
+                },
+                showCards = !(pluginWideLayout?.extendedApi == true && pluginWideLayout.frame.cards == false),
                 sourceBar = { barModifier ->
                     FullPlayerSourceBar(
                         playContext = playContext,
@@ -803,14 +968,16 @@ private fun FullPlayerScreenContent(
                         shape = RoundedCornerShape(RadiusCompact),
                         elevation = 24.dp,
                         modifier = coverModifier,
-                        onCancelPending = viewModel.playerManager::cancelPendingSkip
+                        onCancelPending = viewModel.playerManager::cancelPendingSkip,
+                        queueTarget = swipeQueueTarget,
+                        onLongClick = onCoverLongClick
                     )
                 },
                 playbackControls = {
                     SongInfo(
                         title = displayedTitle,
                         artist = displayedArtist,
-                        isLiked = songDetailState.isLiked,
+                        isLiked = effectiveSongDetailState.isLiked,
                         onToggleLike = onCollectButtonClick,
                         onArtistClick = openSongArtist,
                         onAlbumClick = openSongAlbum,
@@ -840,7 +1007,28 @@ private fun FullPlayerScreenContent(
                         onDisableIntelligence = { viewModel.playerManager.disableIntelligence() },
                         isPersonalFm = isPersonalFm,
                         onTrashFm = viewModel::trashCurrentFmSong,
-                        showModeButtons = !podcast.isPodcast
+                        showModeButtons = !podcast.isPodcast,
+                        isPodcast = podcast.isPodcast,
+                        playbackSpeed = playbackSpeed,
+                        onSpeedClick = openSpeedPicker,
+                        playerButtonLayout = playerButtonLayout,
+                        isLiked = effectiveSongDetailState.isLiked,
+                        onToggleLike = onCollectButtonClick,
+                        isIntelligencePreferred = intelligencePreferred,
+                        isHeartModeAvailable = isHeartModeAvailable,
+                        onToggleIntelligence = viewModel.playerManager::toggleIntelligence,
+                        onSeekBack = {
+                            val pos = (currentPositionProvider() - 15_000L).coerceAtLeast(0L)
+                            viewModel.seekToTime(pos)
+                        },
+                        onSeekForward = {
+                            val dur = if (duration > 0L) duration else (songDetail?.dt ?: 0L)
+                            val pos = (currentPositionProvider() + 15_000L).coerceAtMost(dur.coerceAtLeast(0L))
+                            viewModel.seekToTime(pos)
+                        },
+                        sleepTimerActive = sleepTimerRemaining > 0L,
+                        onSleepTimerClick = { showTimerSheet = true },
+                        onDislikeNotSupported = onDislikeNotSupported
                     )
                     ActionButtons(
                         onOutputDeviceClick = { showOutputDeviceSheet = true },
@@ -848,7 +1036,12 @@ private fun FullPlayerScreenContent(
                         connectedDevice = connectedDevice,
                         remoteDeviceName = remoteDeviceName,
                         qualityLabel = qualityLabel,
-                        onQualityClick = { showQualityDetailSheet = true }
+                        onQualityClick = { showQualityDetailSheet = true },
+                        playerButtonLayout = playerButtonLayout,
+                        onMoreClick = { showMoreOptionsSheet = true },
+                        onSleepTimerClick = { showTimerSheet = true },
+                        sleepTimerActive = sleepTimerRemaining > 0L,
+                        onCommentsClick = { showCommentsSheet = true }
                     )
                 },
                 leftFraction = pluginWideLayout?.frame?.split,
@@ -877,8 +1070,8 @@ private fun FullPlayerScreenContent(
                         onCommentsClick = { showCommentsSheet = true },
                         onRetryComments = viewModel::retryComments,
                         onFollowArtistClick = { artistId -> viewModel.toggleArtistFollow(artistId) },
-                        onArtistClick = onArtistClick,
-                        onAlbumClick = onAlbumClick,
+                        onArtistClick = cardArtistClick,
+                        onAlbumClick = cardAlbumClick,
                         onSelectArtist = { index -> viewModel.selectArtist(index) },
                         onEditCardsClick = { showCardEditorSheet = true }
                     )
@@ -891,12 +1084,13 @@ private fun FullPlayerScreenContent(
             ArtistPickerSheet(
                 artists = artistPickerEntries,
                 onArtistClick = onArtistClick,
-                onDismiss = { artistPickerEntries = emptyList() }
+                onDismiss = { artistPickerEntries = emptyList() },
+                onArtistEntityClick = onKugouArtistClick
             )
         }
 
         FullPlayerSheets(
-            songState = songDetailState,
+            songState = effectiveSongDetailState,
             showQueueSheet = showQueueSheet,
             showMoreOptionsSheet = showMoreOptionsSheet,
             collectSongId = collectSongId,
@@ -907,16 +1101,25 @@ private fun FullPlayerScreenContent(
             currentQueueIndex = currentQueueIndex,
             playMode = playMode,
             playContext = playContext,
+            playSource = playSource,
+            onSourceClick = openPlaylistSource,
             isPlaying = isPlaying,
             title = title,
             artist = artist,
             coverUrl = coverUrl,
             sleepTimerRemaining = sleepTimerRemaining,
             activeQuality = activeQuality,
+            defaultDownloadQuality = defaultDownloadQuality,
+            askDownloadQuality = askDownloadQuality,
             isPodcast = podcast.isPodcast,
+            playbackSpeed = playbackSpeed,
+            showSpeedSheet = showSpeedSheet,
+            onSpeedClick = openSpeedPicker,
+            onSpeedSelected = onSelectPodcastSpeed,
+            onSpeedDismiss = { showSpeedSheet = false },
             personalFmMode = personalFmMode,
             showPersonalFmModeSheet = showPersonalFmModeSheet,
-            qualityDetail = if (showQualityDetailSheet) qualityDisplay?.quality else null,
+            qualityDetail = if (showQualityDetailSheet) qualityDisplay else null,
             onQualityDetailDismiss = { showQualityDetailSheet = false },
             onPlayAtIndex = { viewModel.playerManager.playAtIndex(it) },
             onRemoveSong = { songId ->
@@ -930,6 +1133,7 @@ private fun FullPlayerScreenContent(
                 }
             },
             onMoveQueueItem = { from, to -> viewModel.playerManager.moveInQueue(from, to) },
+            onReverseQueue = { viewModel.playerManager.reverseQueue() },
             onToggleShuffle = viewModel.playerManager::toggleShuffle,
             onClearQueue = {
                 viewModel.clearQueue()
@@ -979,6 +1183,27 @@ private fun FullPlayerScreenContent(
                 }
             },
             onDownloadClick = { showDownloadQualitySheet = true },
+            onDefaultDownloadClick = {
+                val songId = currentTrack.mediaId.toLongOrNull() ?: 0L
+                val artistNames = if (podcast.isPodcast) {
+                    artist
+                } else {
+                    songDetail?.ar?.joinToString("/") { it.name }?.takeIf { it.isNotBlank() } ?: artist
+                }
+                val albumName = if (podcast.isPodcast) podcast.radioName else (songDetail?.al?.name ?: "")
+                val albumYear = com.lin0721.linmusic.core.download.yearFromEpochMillis(songDetail?.publishTime ?: 0)
+                viewModel.downloadCurrentSong(
+                    songId = songId,
+                    songName = title,
+                    artistName = artistNames,
+                    albumName = albumName,
+                    coverUrl = coverUrl,
+                    albumYear = albumYear,
+                    level = defaultDownloadQuality,
+                    isPodcast = podcast.isPodcast,
+                    radioId = podcast.radioId
+                )
+            },
             onSaveCollection = { songId, items -> viewModel.savePlaylistCollection(songId, items, silent = true) },
             onSaveNewCollection = { name, songId -> viewModel.createPlaylistAndAddSong(name, songId) },
             onCollectDismiss = { collectSongId = null },
@@ -992,38 +1217,51 @@ private fun FullPlayerScreenContent(
             onOutputDeviceDismiss = { showOutputDeviceSheet = false }
         )
 
+        val commentSuccess = commentsState as? CommentsState.Success
+        val isKugouComment = commentSuccess?.platform == com.lin0721.linmusic.core.source.MusicPlatform.KUGOU
+        val currentCommentUserId = if (isKugouComment) kugouAccount?.uid else userProfile?.uid
+        val requireCommentLogin = {
+            ToastManager.showToast(if (isKugouComment) "请先登录酷狗账号" else "请先登录账号")
+        }
+
         AnimatedVisibility(
             visible = showCommentsSheet,
             enter = slideInVertically(uiTween(ScreenSlideDurationMs)) { it } + fadeIn(uiTween(ScreenSlideDurationMs)),
             exit = slideOutVertically(uiTween(ScreenSlideDurationMs)) { it } + fadeOut(uiTween(ScreenSlideDurationMs))
         ) {
-            CommentFullScreen(
-                commentsState = commentsState,
-                currentUserId = userProfile?.uid,
-                composerState = composerState,
-                onBack = { showCommentsSheet = false },
-                onSortChange = viewModel::changeCommentSort,
-                onLikeComment = viewModel::likeComment,
-                onUserClick = { uid ->
-                    showCommentsSheet = false
-                    onNavigateToProfile(uid)
-                },
-                onExpandFloor = { comment ->
-                    showCommentFloor = true
-                    viewModel.openCommentFloor(comment)
-                },
-                onDeleteClick = { comment -> viewModel.deleteCommentItem(comment) },
-                onSubmitComment = { content, target ->
-                    if (target != null) {
-                        viewModel.submitCommentReply(target.commentId, content)
-                    } else {
-                        viewModel.submitComment(content)
-                    }
-                },
-                onRequireLogin = { ToastManager.showToast("请先登录账号") },
-                onLoadMore = viewModel::loadMoreComments,
-                onRetry = { viewModel.retryComments() }
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .backDismissPreview(commentsBackDismissState, TransformOrigin(0.5f, 1f))
+            ) {
+                CommentFullScreen(
+                    commentsState = commentsState,
+                    currentUserId = currentCommentUserId,
+                    composerState = composerState,
+                    onBack = { showCommentsSheet = false },
+                    onSortChange = viewModel::changeCommentSort,
+                    onLikeComment = viewModel::likeComment,
+                    onUserClick = { uid ->
+                        showCommentsSheet = false
+                        onNavigateToProfile(uid)
+                    },
+                    onExpandFloor = { comment ->
+                        showCommentFloor = true
+                        viewModel.openCommentFloor(comment)
+                    },
+                    onDeleteClick = { comment -> viewModel.deleteCommentItem(comment) },
+                    onSubmitComment = { content, target ->
+                        if (target != null) {
+                            viewModel.submitCommentReply(target.commentId, content)
+                        } else {
+                            viewModel.submitComment(content)
+                        }
+                    },
+                    onRequireLogin = requireCommentLogin,
+                    onLoadMore = viewModel::loadMoreComments,
+                    onRetry = { viewModel.retryComments() }
+                )
+            }
         }
 
         AnimatedVisibility(
@@ -1031,21 +1269,28 @@ private fun FullPlayerScreenContent(
             enter = slideInVertically(uiTween(ScreenSlideDurationMs)) { it } + fadeIn(uiTween(ScreenSlideDurationMs)),
             exit = slideOutVertically(uiTween(ScreenSlideDurationMs)) { it } + fadeOut(uiTween(ScreenSlideDurationMs))
         ) {
-            CommentFloorScreen(
-                floorState = floorState,
-                currentUserId = userProfile?.uid,
-                composerState = composerState,
-                onBack = { showCommentFloor = false },
-                onLoadMore = viewModel::loadMoreCommentFloor,
-                onSubmitReply = { parentCommentId, content ->
-                    viewModel.submitCommentReply(parentCommentId, content)
-                },
-                onRequireLogin = { ToastManager.showToast("请先登录账号") },
-                onDeleteClick = { comment -> viewModel.deleteCommentItem(comment) },
-                onLikeClick = { comment -> viewModel.likeComment(comment) },
-                onRetry = { (floorState as? CommentFloorState.Success)?.ownerComment?.let(viewModel::openCommentFloor) },
-                onUserClick = onNavigateToProfile
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .backDismissPreview(commentFloorBackDismissState, TransformOrigin(0.5f, 1f))
+            ) {
+                CommentFloorScreen(
+                    floorState = floorState,
+                    currentUserId = currentCommentUserId,
+                    composerState = composerState,
+                    onBack = { showCommentFloor = false },
+                    onLoadMore = viewModel::loadMoreCommentFloor,
+                    onSubmitReply = { parentCommentId, content ->
+                        viewModel.submitCommentReply(parentCommentId, content)
+                    },
+                    onRequireLogin = requireCommentLogin,
+                    onDeleteClick = { comment -> viewModel.deleteCommentItem(comment) },
+                    onLikeClick = { comment -> viewModel.likeComment(comment) },
+                    onRetry = { (floorState as? CommentFloorState.Success)?.ownerComment?.let(viewModel::openCommentFloor) },
+                    onUserClick = onNavigateToProfile,
+                    isLikeClickable = commentSuccess?.canLike ?: true
+                )
+            }
         }
 
         if (showDownloadQualitySheet) {
@@ -1054,10 +1299,24 @@ private fun FullPlayerScreenContent(
                 maxDownloadLevel = songDetail?.privilege?.dlLevel,
                 onQualitySelected = { level ->
                     val songId = currentTrack.mediaId.toLongOrNull() ?: 0L
-                    val artistNames = songDetail?.ar?.joinToString("/") { it.name }?.takeIf { it.isNotBlank() } ?: artist
-                    val albumName = songDetail?.al?.name ?: ""
+                    val artistNames = if (podcast.isPodcast) {
+                        artist
+                    } else {
+                        songDetail?.ar?.joinToString("/") { it.name }?.takeIf { it.isNotBlank() } ?: artist
+                    }
+                    val albumName = if (podcast.isPodcast) podcast.radioName else (songDetail?.al?.name ?: "")
                     val albumYear = com.lin0721.linmusic.core.download.yearFromEpochMillis(songDetail?.publishTime ?: 0)
-                    viewModel.downloadCurrentSong(songId, title, artistNames, albumName, coverUrl, albumYear, level)
+                    viewModel.downloadCurrentSong(
+                        songId = songId,
+                        songName = title,
+                        artistName = artistNames,
+                        albumName = albumName,
+                        coverUrl = coverUrl,
+                        albumYear = albumYear,
+                        level = level,
+                        isPodcast = podcast.isPodcast,
+                        radioId = podcast.radioId
+                    )
                     showDownloadQualitySheet = false
                 },
                 onDismiss = { showDownloadQualitySheet = false },
@@ -1089,6 +1348,29 @@ fun rememberPlaybackQualityDisplay(
     val quality = playbackQuality?.takeIf { it.mediaId == mediaId } ?: return null
     val label = playbackQualityLabel(quality) ?: return null
     return PlaybackQualityDisplay(quality = quality, label = label)
+}
+
+// 全屏播放页底部信息：按「显示播放来源」「显示实际音质」两个开关拼接来源与音质，均按 mediaId 绑定
+@Composable
+fun rememberPlaybackInfoDisplay(
+    viewModel: PlayerViewModel,
+    mediaId: String,
+    isPodcast: Boolean
+): PlaybackQualityDisplay? {
+    val showPlaybackQuality by viewModel.showPlaybackQuality.collectAsStateWithLifecycle()
+    val showPlaybackSource by viewModel.showPlaybackSource.collectAsStateWithLifecycle()
+    val playbackQuality by viewModel.playerManager.playbackQuality.collectAsStateWithLifecycle()
+    val playbackSource by viewModel.playerManager.playbackSource.collectAsStateWithLifecycle()
+    if (isPodcast) return null
+    val quality = playbackQuality?.takeIf { it.mediaId == mediaId }
+    val source = playbackSource?.takeIf { it.mediaId == mediaId }
+    val label = composePlaybackInfoLabel(
+        sourceLabel = source?.let(::playbackSourceLabel),
+        qualityLabel = quality?.let(::playbackQualityLabel),
+        showSource = showPlaybackSource,
+        showQuality = showPlaybackQuality
+    ) ?: return null
+    return PlaybackQualityDisplay(quality = quality, label = label, source = source)
 }
 
 // 当前歌曲的实际音质短标签；供迷你条等仅需文案的入口复用

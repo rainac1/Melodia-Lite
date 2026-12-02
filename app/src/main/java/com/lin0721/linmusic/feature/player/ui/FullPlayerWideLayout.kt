@@ -2,6 +2,7 @@ package com.lin0721.linmusic.feature.player.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -39,11 +40,16 @@ fun FullPlayerWideLayout(
     modifier: Modifier = Modifier,
     // 插件布局：替换左栏的封面与播放控件，leftFraction 为左栏宽度占比
     pluginLeftColumn: (@Composable () -> Unit)? = null,
-    leftFraction: Float? = null
+    leftFraction: Float? = null,
+    // 插件去掉宿主顶栏时为假；overlay 在整页左上角补收起按钮等
+    showSourceBar: Boolean = true,
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
+    showCards: Boolean = true
 ) {
     val left = leftFraction ?: DEFAULT_LEFT_FRACTION
-    Column(modifier = modifier.fillMaxSize()) {
-        sourceBar(
+    Box(modifier = modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (showSourceBar) sourceBar(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = MelodiaSpacing.lg)
@@ -94,11 +100,15 @@ fun FullPlayerWideLayout(
                     .fillMaxHeight()
                     .padding(end = RightColumnEndPadding)
             ) {
-                infoCards()
-                item(key = "wide_bottom_spacer") {
-                    Spacer(modifier = Modifier.height(MelodiaSpacing.lg))
+                if (showCards) {
+                    infoCards()
+                    item(key = "wide_bottom_spacer") {
+                        Spacer(modifier = Modifier.height(MelodiaSpacing.lg))
+                    }
                 }
             }
         }
+    }
+    overlay?.invoke(this)
     }
 }

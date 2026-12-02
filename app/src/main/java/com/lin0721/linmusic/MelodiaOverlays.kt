@@ -138,6 +138,8 @@ fun MelodiaBottomOverlay(
     bottomBarLayout: List<BottomBarItemSetting> = BottomBarLayout.DEFAULT,
     bottomBarIconOnly: Boolean = false,
     bottomBarGradient: Boolean = false,
+    isLocalMode: Boolean = false,
+    onOpenSidebar: () -> Unit = {},
     activeTab: Screen? = null,
     onOverlayHeightChanged: (Dp) -> Unit = {}
 ) {
@@ -192,6 +194,8 @@ fun MelodiaBottomOverlay(
                                     iconOnly = bottomBarIconOnly,
                                     activeTab = activeTab,
                                     expanded = true,
+                                    isLocalMode = isLocalMode,
+                                    onOpenSidebar = onOpenSidebar,
                                     modifier = Modifier
                                         .then(
                                             if (isPanelDocked) Modifier.widthIn(max = ExpandedNavigationBarMaxWidth)
@@ -320,7 +324,9 @@ fun MelodiaBottomOverlay(
                                 bottomBarLayout = bottomBarLayout,
                                 iconOnly = bottomBarIconOnly,
                                 activeTab = activeTab,
-                                transparentBackground = gradientActive
+                                transparentBackground = gradientActive,
+                                isLocalMode = isLocalMode,
+                                onOpenSidebar = onOpenSidebar
                             )
                         }
                     }
@@ -371,7 +377,11 @@ fun MelodiaFullPlayerOverlay(
     onDragClose: (Float, Float) -> Unit,
     onArtistClick: (Long) -> Unit,
     onAlbumClick: (Long) -> Unit,
+    onKugouArtistClick: (String) -> Unit = {},
+    onKugouAlbumClick: (String) -> Unit = {},
     onPlaylistClick: (Long) -> Unit = {},
+    onPlaylistEntityClick: (String, Boolean) -> Unit = { _, _ -> },
+    onRadioClick: (Long) -> Unit = {},
     onNavigateToProfile: (Long) -> Unit = {},
     onNavigateToPrivateChat: (Long) -> Unit = {},
     // 预见式返回的跟手缩放进度（0~1），由宿主滑动时写入
@@ -423,7 +433,11 @@ fun MelodiaFullPlayerOverlay(
                 isPlayerOpen = isPlayerOpen,
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
+                onKugouArtistClick = onKugouArtistClick,
+                onKugouAlbumClick = onKugouAlbumClick,
                 onPlaylistClick = onPlaylistClick,
+                onPlaylistEntityClick = onPlaylistEntityClick,
+                onRadioClick = onRadioClick,
                 onNavigateToProfile = onNavigateToProfile,
                 fitCoverAboveNavigationBar = true
             )
@@ -435,9 +449,9 @@ fun MelodiaFullPlayerOverlay(
 // 全局自定义 Toast 提示悬浮层
 // ────────────────────────────────────────────────────────────────────────────
 @Composable
-fun MelodiaToastHost(toastMessage: String?) {
+fun MelodiaToastHost(toastMessage: String?, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.BottomCenter
     ) {
         AnimatedVisibility(

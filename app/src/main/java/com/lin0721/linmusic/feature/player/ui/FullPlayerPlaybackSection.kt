@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lin0721.linmusic.core.ui.components.CoverPreviewBounds
 import com.lin0721.linmusic.core.ui.components.SwipeQueueTarget
 import com.lin0721.linmusic.core.ui.theme.uiTween
 import com.lin0721.linmusic.feature.podcast.ui.PodcastPlayerState
@@ -50,6 +51,8 @@ fun LazyListScope.fullPlayerPlaybackSection(
     playContext: String?,
     podcast: PodcastPlayerState = PodcastPlayerState(),
     onToggleSubscribe: () -> Unit = {},
+    playbackSpeed: Float = 1.0f,
+    onSpeedClick: (() -> Unit)? = null,
     // 大播放按钮专用：弱网缓冲期间也要立刻显示"暂停中"，不等音频真正流出
     playWhenReady: Boolean,
     currentPositionProvider: () -> Long,
@@ -81,7 +84,16 @@ fun LazyListScope.fullPlayerPlaybackSection(
     baseCoverPadding: Dp = MelodiaSpacing.lg,
     itemGap: Dp = 0.dp,
     fillGap: Dp? = null,
-    fillTail: Dp = 0.dp
+    fillTail: Dp = 0.dp,
+    onCoverLongClick: ((CoverPreviewBounds?) -> Unit)? = null,
+    playerButtonLayout: com.lin0721.linmusic.core.preferences.PlayerButtonLayoutConfig = com.lin0721.linmusic.core.preferences.PlayerButtonLayout.DEFAULT,
+    isIntelligencePreferred: Boolean = false,
+    isHeartModeAvailable: Boolean = true,
+    onToggleIntelligence: () -> Unit = {},
+    sleepTimerActive: Boolean = false,
+    onSleepTimerClick: () -> Unit = {},
+    onCommentsClick: () -> Unit = {},
+    onDislikeNotSupported: () -> Unit = {}
 ) {
     fun fillGapItem(index: Int) {
         val gapHeight = fillGap ?: (if (itemGap > 0.dp) itemGap else null) ?: return
@@ -111,7 +123,8 @@ fun LazyListScope.fullPlayerPlaybackSection(
                 onToggleSidebarFullscreen = onToggleSidebarFullscreen,
                 isSidebarFullscreen = isSidebarFullscreen,
                 onPlaylistClick = onPlaylistClick,
-                onCancelSwipe = onCancelSwipe
+                onCancelSwipe = onCancelSwipe,
+                onCoverLongClick = onCoverLongClick
             )
         }
     }
@@ -134,7 +147,6 @@ fun LazyListScope.fullPlayerPlaybackSection(
         )
     }
 
-
     item(key = "progress") {
         // 播放器尚未拿到时长时退回歌曲详情里的时长
         val displayDuration = if (duration > 0L) duration else (songState.songDetail?.dt ?: 0L)
@@ -149,6 +161,7 @@ fun LazyListScope.fullPlayerPlaybackSection(
     fillGapItem(3)
 
     item(key = "controls") {
+        val displayDuration = if (duration > 0L) duration else (songState.songDetail?.dt ?: 0L)
         PlaybackControls(
             isPlaying = playWhenReady,
             onTogglePlay = onTogglePlay,
@@ -163,7 +176,21 @@ fun LazyListScope.fullPlayerPlaybackSection(
             onDisableIntelligence = onDisableIntelligence,
             isPersonalFm = playContext == PlaybackController.CONTEXT_PERSONAL_FM,
             onTrashFm = onTrashFm,
-            showModeButtons = !podcast.isPodcast
+            showModeButtons = !podcast.isPodcast,
+            isPodcast = podcast.isPodcast,
+            playbackSpeed = playbackSpeed,
+            onSpeedClick = onSpeedClick,
+            playerButtonLayout = playerButtonLayout,
+            isLiked = songState.isLiked,
+            onToggleLike = onToggleLike,
+            isIntelligencePreferred = isIntelligencePreferred,
+            isHeartModeAvailable = isHeartModeAvailable,
+            onToggleIntelligence = onToggleIntelligence,
+            onSeekBack = { onSeek((currentPositionProvider() - 15_000L).coerceAtLeast(0L)) },
+            onSeekForward = { onSeek((currentPositionProvider() + 15_000L).coerceAtMost(displayDuration.coerceAtLeast(0L))) },
+            sleepTimerActive = sleepTimerActive,
+            onSleepTimerClick = onSleepTimerClick,
+            onDislikeNotSupported = onDislikeNotSupported
         )
     }
 
@@ -176,7 +203,12 @@ fun LazyListScope.fullPlayerPlaybackSection(
             connectedDevice = connectedDevice,
             remoteDeviceName = remoteDeviceName,
             qualityLabel = qualityLabel,
-            onQualityClick = onQualityClick
+            onQualityClick = onQualityClick,
+            playerButtonLayout = playerButtonLayout,
+            onMoreClick = onMoreClick,
+            onSleepTimerClick = onSleepTimerClick,
+            sleepTimerActive = sleepTimerActive,
+            onCommentsClick = onCommentsClick
         )
     }
 
