@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.lin0721.linmusic.core.comment.ui.CommentsPreviewCard
 import com.lin0721.linmusic.core.comment.ui.CommentsState
+import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.preferences.FullPlayerCard
 import com.lin0721.linmusic.core.preferences.FullPlayerCardSetting
 import com.lin0721.linmusic.core.ui.theme.ImmersiveTheme
@@ -189,7 +190,7 @@ private fun LazyListScope.editCardsItem(onEditCardsClick: () -> Unit) {
                     .padding(vertical = MelodiaSpacing.sm),
                 contentAlignment = Alignment.Center
             ) {
-                PlayerCapsuleButton(text = "编辑卡片", onClick = onEditCardsClick)
+                PlayerCapsuleButton(text = S.player.core.editCardsButton, onClick = onEditCardsClick)
             }
         }
     }

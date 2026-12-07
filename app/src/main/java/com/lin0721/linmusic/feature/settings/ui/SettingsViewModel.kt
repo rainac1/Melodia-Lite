@@ -19,6 +19,7 @@ import com.lin0721.linmusic.core.preferences.ThemeMode
 import com.lin0721.linmusic.core.preferences.ThemeSettings
 import com.lin0721.linmusic.core.preferences.UiScale
 import com.lin0721.linmusic.core.auth.UserPreferences
+import com.lin0721.linmusic.core.i18n.AppI18n
 import com.lin0721.linmusic.core.i18n.AppLanguage
 import com.lin0721.linmusic.core.kugou.KugouClientMode
 import com.lin0721.linmusic.core.kugou.KugouConfig
@@ -205,6 +206,8 @@ class SettingsViewModel(
     val sidePlayerPosition = settingsPreferences.sidePlayerPosition.asState(SettingsPreferences.SIDE_PLAYER_POSITION_RIGHT)
 
     val tabletImmersiveMode = settingsPreferences.tabletImmersiveMode.asState(false)
+
+    val tabletEdgeToEdgeCards = settingsPreferences.tabletEdgeToEdgeCards.asState(false)
 
     val uiScalePercent = settingsPreferences.uiScalePercent.asState(UiScale.DEFAULT_PERCENT)
     val themeSettings = settingsPreferences.themeSettings.asState(ThemeSettings())
@@ -398,7 +401,9 @@ class SettingsViewModel(
             try {
                 onDone(lxPluginManager.importScripts(scripts))
             } catch (e: Exception) {
-                ToastManager.showToast("导入异常: ${e.message}")
+                ToastManager.showToast(
+                    AppI18n.current.settingsDetail.qualitySources.importExceptionToast(e.message.orEmpty())
+                )
             }
         }
     }
@@ -528,6 +533,8 @@ class SettingsViewModel(
  
     fun updateTabletImmersiveMode(enabled: Boolean) = launchSave { settingsPreferences.saveTabletImmersiveMode(enabled) }
 
+    fun updateTabletEdgeToEdgeCards(enabled: Boolean) = launchSave { settingsPreferences.saveTabletEdgeToEdgeCards(enabled) }
+
     fun updateUiScalePercent(percent: Int) = launchSave { settingsPreferences.saveUiScalePercent(percent) }
 
     fun updateThemeMode(mode: ThemeMode) = launchSave { settingsPreferences.saveThemeMode(mode) }
@@ -617,10 +624,11 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsRepository.dailySignin(type).collect { res ->
                 res.onSuccess { point ->
+                    val accountAbout = AppI18n.current.settingsDetail.accountAbout
                     if (point > 0) {
-                        _toastEvent.emit("签到成功！积分+$point")
+                        _toastEvent.emit(accountAbout.toastDailySignInSuccess(point))
                     } else {
-                        _toastEvent.emit("今天已经签到过了")
+                        _toastEvent.emit(accountAbout.toastDailySignInAlready)
                     }
                 }.onFailure {
                     _toastEvent.emit(it.toUserMessage(resourceProvider))
@@ -640,7 +648,7 @@ class SettingsViewModel(
                     if (currentProfile != null) {
                         userPreferences.saveUserProfile(currentProfile.copy(avatarUrl = newUrl))
                     }
-                    _toastEvent.emit("头像更新成功")
+                    _toastEvent.emit(AppI18n.current.settingsDetail.accountAbout.toastAvatarUpdated)
                 }.onFailure {
                     _toastEvent.emit(it.toUserMessage(resourceProvider))
                 }
@@ -669,7 +677,7 @@ class SettingsViewModel(
                             currentProfile.copy(nickname = nickname)
                         )
                     }
-                    _toastEvent.emit("资料保存成功")
+                    _toastEvent.emit(AppI18n.current.settingsDetail.accountAbout.toastProfileSaved)
                     onFinished(true)
                 }.onFailure {
                     _toastEvent.emit(it.toUserMessage(resourceProvider))
@@ -684,7 +692,7 @@ class SettingsViewModel(
     fun executeLogout(onFinished: () -> Unit) {
         viewModelScope.launch {
             accountSwitcher.logoutCurrent()
-            _toastEvent.emit("已退出当前账户")
+            _toastEvent.emit(AppI18n.current.settingsDetail.accountAbout.toastLoggedOutCurrent)
             onFinished()
         }
     }
@@ -730,7 +738,7 @@ class SettingsViewModel(
             _logCacheSize.value = 0L
             _updatePackageSize.value = 0L
             _otherCacheSize.value = 0L
-            _toastEvent.emit("应用临时数据与图片缓存已清理完成")
+            _toastEvent.emit(AppI18n.current.settingsDetail.networkStorage.toastAllTempAndImageCleared)
             _isLoading.value = false
         }
     }
@@ -765,7 +773,7 @@ class SettingsViewModel(
             runCatching { AudioCacheManager.clearCache(context) }
                 .onFailure { AppLogger.e(TAG, "清理音频缓存失败", it) }
             _audioCacheSize.value = 0L
-            _toastEvent.emit("音频缓存已清理")
+            _toastEvent.emit(AppI18n.current.settingsDetail.networkStorage.toastAudioCacheCleared)
         }
     }
 
@@ -778,7 +786,7 @@ class SettingsViewModel(
                 imageLoader.diskCache?.clear()
             }.onFailure { AppLogger.e(TAG, "清理图片缓存失败", it) }
             _imageCacheSize.value = 0L
-            _toastEvent.emit("图片缓存已清理")
+            _toastEvent.emit(AppI18n.current.settingsDetail.networkStorage.toastImageCacheCleared)
         }
     }
 
@@ -786,7 +794,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             AppLogger.clearLogs()
             _logCacheSize.value = 0L
-            _toastEvent.emit("日志文件已清理")
+            _toastEvent.emit(AppI18n.current.settingsDetail.networkStorage.toastLogFilesCleared)
         }
     }
 
@@ -798,7 +806,7 @@ class SettingsViewModel(
                 }
             }.onFailure { AppLogger.e(TAG, "清理更新安装包失败", it) }
             _updatePackageSize.value = 0L
-            _toastEvent.emit("更新安装包已清理")
+            _toastEvent.emit(AppI18n.current.settingsDetail.networkStorage.toastUpdateApkCleared)
         }
     }
 
@@ -810,7 +818,7 @@ class SettingsViewModel(
                 context.externalCacheDir?.listFiles()?.forEach { it.deleteRecursively() }
             }.onFailure { AppLogger.e(TAG, "清理其他临时文件失败", it) }
             _otherCacheSize.value = 0L
-            _toastEvent.emit("其他临时文件已清理")
+            _toastEvent.emit(AppI18n.current.settingsDetail.networkStorage.toastOtherTempCleared)
         }
     }
 
@@ -835,7 +843,8 @@ class SettingsViewModel(
         ffmpegInstallJob = viewModelScope.launch {
             try {
                 if (ffmpegComponentManager.installOrUpdate()) {
-                    _toastEvent.emit(if (hadInstalled) "ffmpeg 解码组件已更新" else "ffmpeg 解码组件已安装")
+                    val pd = AppI18n.current.settingsDetail.playbackDownload
+                    _toastEvent.emit(if (hadInstalled) pd.ffmpegUpdatedToast else pd.ffmpegInstalledToast)
                 }
             } finally {
                 ffmpegInstallJob = null
@@ -854,7 +863,7 @@ class SettingsViewModel(
         ffmpegInstallJob = null
         viewModelScope.launch {
             ffmpegComponentManager.deleteComponent()
-            _toastEvent.emit("已删除 ffmpeg 解码组件")
+            _toastEvent.emit(AppI18n.current.settingsDetail.playbackDownload.ffmpegDeletedToast)
         }
     }
 
@@ -887,7 +896,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             val found = lanLinkClient.discoverDevices()
             if (found.isEmpty()) {
-                _toastEvent.emit("未发现桌面端设备，请确认处于同一局域网并已开启联动")
+                _toastEvent.emit(AppI18n.current.settingsDetail.networkStorage.lanDiscoveryEmptyToast)
             }
         }
     }
@@ -902,7 +911,7 @@ class SettingsViewModel(
             result.onSuccess {
                 onFinished(true, null)
             }.onFailure { err ->
-                onFinished(false, err.message ?: "配对失败")
+                onFinished(false, err.message ?: AppI18n.current.settingsDetail.networkStorage.lanPairFailedToast)
             }
         }
     }
@@ -937,7 +946,7 @@ class SettingsViewModel(
     fun switchPlatformAccount(accountId: AccountId, displayName: String) {
         viewModelScope.launch {
             if (accountSwitcher.switchToAccount(accountId)) {
-                _toastEvent.emit("已切换至 $displayName")
+                _toastEvent.emit(AppI18n.current.settingsDetail.accountAbout.toastSwitchedToAccount(displayName))
             }
         }
     }
@@ -945,7 +954,7 @@ class SettingsViewModel(
     fun logoutPlatformAccount(accountId: AccountId, displayName: String) {
         viewModelScope.launch {
             accountSwitcher.logout(accountId)
-            _toastEvent.emit("已退出 $displayName")
+            _toastEvent.emit(AppI18n.current.settingsDetail.accountAbout.toastLoggedOutAccount(displayName))
         }
     }
 
@@ -953,9 +962,11 @@ class SettingsViewModel(
     fun handleLoginSuccess(cookies: String) {
         viewModelScope.launch {
             when (syncProfileAfterLoginUseCase.syncAccount(cookies)) {
-                is LoginSyncResult.Success -> _toastEvent.emit("登录成功")
-                LoginSyncResult.LimitReached -> _toastEvent.emit("最多只能登录 ${UserPreferences.MAX_ACCOUNTS} 个账户")
-                LoginSyncResult.Failed -> _toastEvent.emit("登录失败，会话无效或网络异常，请重试")
+                is LoginSyncResult.Success -> _toastEvent.emit(AppI18n.current.settingsDetail.accountAbout.toastLoginSuccess)
+                LoginSyncResult.LimitReached -> _toastEvent.emit(
+                    AppI18n.current.common.onboardingAccountLimitReached(UserPreferences.MAX_ACCOUNTS)
+                )
+                LoginSyncResult.Failed -> _toastEvent.emit(AppI18n.current.common.onboardingLoginFailed)
             }
         }
     }

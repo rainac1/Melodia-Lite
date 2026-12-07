@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.player.PlayMode
 import com.lin0721.linmusic.core.preferences.PlayerActionButtonSetting
 import com.lin0721.linmusic.core.preferences.PlayerButton
@@ -220,6 +221,8 @@ fun PlayerButtonsSheet(
         dragHandle = { MelodiaDragHandle() }
     ) {
         val maxSheetContentHeight = (LocalConfiguration.current.screenHeightDp * 0.86f).dp
+        val pd = S.settingsDetail.playbackDownload
+        val common = S.common
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -231,14 +234,14 @@ fun PlayerButtonsSheet(
                 .padding(bottom = MelodiaSpacing.lg)
         ) {
             Text(
-                text = "播放页按钮",
+                text = pd.playerButtonsTitle,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.ExtraBold
             )
 
             Text(
-                text = "点击预览区中的左右槽位或底部工具行，再在下方选择功能；上一首、播放、下一首固定",
+                text = pd.playerButtonsSubtitle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = MelodiaSpacing.sm)
@@ -276,7 +279,7 @@ fun PlayerButtonsSheet(
                             val isLeft = editTarget == PlayerLayoutEditTarget.LEFT_SLOT
                             val selectedSlot = if (isLeft) currentConfig.leftSlot else currentConfig.rightSlot
                             Text(
-                                text = if (isLeft) "左槽位候选功能" else "右槽位候选功能",
+                                text = if (isLeft) pd.leftSlotCandidatesTitle else pd.rightSlotCandidatesTitle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
@@ -294,7 +297,7 @@ fun PlayerButtonsSheet(
                     } else {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "工具行按钮（点击切换显示）",
+                                text = pd.actionRowButtonsTitle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
@@ -318,7 +321,7 @@ fun PlayerButtonsSheet(
                             )
 
                             Text(
-                                text = "显示顺序（长按拖动调整）",
+                                text = pd.displayOrderHint,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
@@ -356,7 +359,7 @@ fun PlayerButtonsSheet(
                     onClick = { commit(PlayerButtonLayout.DEFAULT) },
                     enabled = draggedItem == null && currentConfig != PlayerButtonLayout.DEFAULT
                 ) {
-                    Text("恢复默认")
+                    Text(common.resetToDefault)
                 }
             }
         }
@@ -381,6 +384,7 @@ private fun PlayerLayoutPreviewCard(
     val outlined = outlinedControls
     val motion = LocalUiMotion.current
     val density = LocalDensity.current
+    val pd = S.settingsDetail.playbackDownload
 
     var containerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val targetBounds = remember { mutableStateMapOf<PlayerLayoutEditTarget, TargetBounds>() }
@@ -448,7 +452,7 @@ private fun PlayerLayoutPreviewCard(
                     ) {
                         Icon(
                             imageVector = MelodiaIcons.SkipPrevious,
-                            contentDescription = "上一首",
+                            contentDescription = pd.controlPrevious,
                             tint = MelodiaColors.TextSecondary.copy(alpha = 0.55f),
                             modifier = Modifier.size(38.dp)
                         )
@@ -483,7 +487,7 @@ private fun PlayerLayoutPreviewCard(
                     ) {
                         Icon(
                             imageVector = MelodiaIcons.SkipNext,
-                            contentDescription = "下一首",
+                            contentDescription = pd.controlNext,
                             tint = MelodiaColors.TextSecondary.copy(alpha = 0.55f),
                             modifier = Modifier.size(38.dp)
                         )
@@ -538,7 +542,7 @@ private fun PlayerLayoutPreviewCard(
                 ) { actions ->
                     if (actions.isEmpty()) {
                         Text(
-                            text = "未显示任何工具行按钮（点击编辑）",
+                            text = pd.noActionButtonsHint,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp
                         )
@@ -555,7 +559,7 @@ private fun PlayerLayoutPreviewCard(
                                     if (button != null) {
                                         Icon(
                                             imageVector = playerButtonIcon(button),
-                                            contentDescription = button.title,
+                                            contentDescription = pd.playerButtonTitle(button),
                                             tint = MelodiaColors.TextSecondary,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -651,6 +655,7 @@ private fun ButtonCandidateGrid(
     val rows = remember(items, columns) { items.chunked(columns) }
     val itemShape = RoundedCornerShape(10.dp)
     val primary = MaterialTheme.colorScheme.primary
+    val pd = S.settingsDetail.playbackDownload
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { rowItems ->
@@ -729,13 +734,13 @@ private fun ButtonCandidateGrid(
                         } else {
                             Icon(
                                 imageVector = playerButtonIcon(item),
-                                contentDescription = item.title,
+                                contentDescription = pd.playerButtonTitle(item),
                                 tint = iconTint,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
                         Text(
-                            text = item.title,
+                            text = pd.playerButtonTitle(item),
                             color = textTint,
                             fontSize = 11.sp,
                             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
@@ -777,6 +782,7 @@ private fun PlayerActionOrderRow(
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val rowShape = RoundedCornerShape(8.dp)
+    val pd = S.settingsDetail.playbackDownload
 
     Row(
         modifier = Modifier
@@ -821,14 +827,14 @@ private fun PlayerActionOrderRow(
         )
         Spacer(modifier = Modifier.width(MelodiaSpacing.sm))
         Text(
-            text = setting.item.title,
+            text = pd.playerButtonTitle(setting.item),
             color = if (setting.visible) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
             fontSize = 14.sp,
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = if (setting.visible) "显示" else "隐藏",
+            text = if (setting.visible) pd.visibilityShow else pd.visibilityHide,
             color = if (setting.visible) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             fontSize = 12.sp

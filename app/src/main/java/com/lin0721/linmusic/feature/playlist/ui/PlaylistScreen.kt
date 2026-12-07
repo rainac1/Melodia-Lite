@@ -16,8 +16,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.player.PlayMode
+import com.lin0721.linmusic.core.platform.AlbumId
+import com.lin0721.linmusic.core.platform.PlaylistId
 import com.lin0721.linmusic.core.share.SongShareLink
+import com.lin0721.linmusic.core.source.MusicPlatform
+import com.lin0721.linmusic.feature.player.share.CollectionShareRequest
+import com.lin0721.linmusic.feature.player.share.CollectionShareSheet
 import com.lin0721.linmusic.core.ui.back.MelodiaDismissBackHandler
 import com.lin0721.linmusic.core.ui.back.backDismissPreview
 import com.lin0721.linmusic.core.ui.back.rememberBackDismissState
@@ -118,6 +124,8 @@ fun PlaylistScreen(
     onArtistEntityClick: ((String) -> Unit)? = null,
     onAlbumEntityClick: ((String) -> Unit)? = null
 ) {
+    val p = S.playlist
+    val common = S.common
     val motion = LocalUiMotion.current
     val settingsPreferences = koinInject<com.lin0721.linmusic.core.preferences.SettingsPreferences>()
     val showTrackIndex by settingsPreferences.playlistTrackIndexEnabled.collectAsStateWithLifecycle(false)
@@ -161,15 +169,9 @@ fun PlaylistScreen(
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    fun sharePlaylistOrAlbum(name: String, id: Long) {
-        val resourceLabel = if (isAlbum) "专辑" else "歌单"
-        val urlPath = if (isAlbum) "album" else "playlist"
-        val shareText = "$name https://music.163.com/$urlPath?id=$id"
-        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_TEXT, shareText)
-        }
-        context.startActivity(android.content.Intent.createChooser(intent, "分享$resourceLabel"))
+    var shareRequest by remember { mutableStateOf<CollectionShareRequest?>(null) }
+    fun openShare(state: PlaylistUiState.Success) {
+        shareRequest = CollectionShareRequest.forPlaylistOrAlbum(isAlbum, state.platform, state.shareRawId(isAlbum), state.playlist)
     }
     // 裁剪结果只暂存本地 uri 做预览，等用户点「保存」才读字节上传，
     // 与名称/简介保持同一套提交时机
@@ -303,7 +305,7 @@ fun PlaylistScreen(
             is PlaylistUiState.Error ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("加载失败", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                        Text(p.loadFailed, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(MelodiaSpacing.sm))
                         Text(state.message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                         Spacer(Modifier.height(MelodiaSpacing.md))
@@ -312,9 +314,9 @@ fun PlaylistScreen(
                             else viewModel.loadPlaylist(playlistId, isAlbum)
                         },
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
-                            Text("重试", color = MaterialTheme.colorScheme.onPrimary)
+                            Text(common.retry, color = MaterialTheme.colorScheme.onPrimary)
                         }
-                        MelodiaTextButton(onClick = onBack) { Text("返回", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        MelodiaTextButton(onClick = onBack) { Text(common.back, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             is PlaylistUiState.Success -> {
@@ -346,7 +348,7 @@ fun PlaylistScreen(
                     if (isKugou) !isAlbum else state.playlist.id > 0L && !isPluginCollectionId(state.playlist.id)
                 )
                 val canComment = !state.isReadOnlyKugou && (isKugou || (state.playlist.id > 0L && !isPluginCollectionId(state.playlist.id)))
-                val canShare = !isKugou && !state.isReadOnlyKugou && state.playlist.id > 0L && !isPluginCollectionId(state.playlist.id)
+                val canShare = state.shareRawId(isAlbum) != null
                 val isShuffleActive = playMode == PlayMode.SHUFFLE
                 // 当前播放队列的来源是否就是这个歌单（playContext 存的是歌单名）
                 val isThisPlaylistContext = playContext == state.playlist.name
@@ -733,7 +735,7 @@ fun PlaylistScreen(
                             showMoreMenuSheet = true
                         },
                         isLikedSongsPlaylistView = isLikedSongsPlaylistView,
-                        onShareClick = { sharePlaylistOrAlbum(state.playlist.name, state.playlist.id) },
+                        onShareClick = { openShare(state) },
                         onDownloadClick = { showDownloadQualitySheet = true },
                         onDownloadSongClick = { pendingDownloadTrack = it },
                         onHistoryClick = {},
@@ -753,8 +755,8 @@ fun PlaylistScreen(
                             onToggle = viewModel::toggleSelected
                         ),
                         selectionActions = buildList {
-                            add(SelectionAction("下一首播放", MelodiaIcons.Queue) { viewModel.batchPlayNext() })
-                            add(SelectionAction("添加到歌单", MelodiaIcons.PlaylistAdd) {
+                            add(SelectionAction(p.playNext, MelodiaIcons.Queue) { viewModel.batchPlayNext() })
+                            add(SelectionAction(p.addToPlaylistTitle, MelodiaIcons.PlaylistAdd) {
                                 if (!hasCloudAccount) {
                                     showLoginSheet = true
                                 } else {
@@ -762,14 +764,14 @@ fun PlaylistScreen(
                                     showBatchTargetSheet = true
                                 }
                             })
-                            add(SelectionAction("喜欢", MelodiaIcons.Favorite) {
+                            add(SelectionAction(p.likeAction, MelodiaIcons.Favorite) {
                                 if (!hasCloudAccount) showLoginSheet = true else viewModel.batchLike()
                             })
                             if (!isKugou) {
-                                add(SelectionAction("下载", MelodiaIcons.Download) { showBatchDownloadSheet = true })
+                                add(SelectionAction(common.download, MelodiaIcons.Download) { showBatchDownloadSheet = true })
                             }
                             if (isOwnedPlaylist) {
-                                add(SelectionAction("删除", MelodiaIcons.Delete) { showBatchRemoveConfirm = true })
+                                add(SelectionAction(common.delete, MelodiaIcons.Delete) { showBatchRemoveConfirm = true })
                             }
                         },
                         onToggleSelectAll = viewModel::toggleSelectAll,
@@ -833,7 +835,7 @@ fun PlaylistScreen(
         }
         val requireCommentLogin: () -> Unit = {
             if (isKugouComment) {
-                ToastManager.showToast("请先登录酷狗账号")
+                ToastManager.showToast(p.toastLoginKugouFirst)
             } else {
                 showLoginSheet = true
             }
@@ -928,7 +930,7 @@ fun PlaylistScreen(
                 },
                 onDismiss = { showDownloadQualitySheet = false },
                 headline = playlist.name,
-                supportingText = "共 ${batchSongIds.size} 首",
+                supportingText = p.batchCountSupporting(batchSongIds.size),
                 batchSongIds = batchSongIds
             )
         }
@@ -964,8 +966,8 @@ fun PlaylistScreen(
                     showBatchDownloadSheet = false
                 },
                 onDismiss = { showBatchDownloadSheet = false },
-                headline = "批量下载",
-                supportingText = "共 ${selection.count} 首",
+                headline = p.batchDownloadHeadline,
+                supportingText = p.batchCountSupporting(selection.count),
                 batchSongIds = selection.selectedIds.toList()
             )
         }
@@ -975,14 +977,14 @@ fun PlaylistScreen(
                 onDismissRequest = { showBatchRemoveConfirm = false },
                 title = {
                     Text(
-                        text = "从歌单中删除",
+                        text = p.batchRemoveTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 text = {
                     Text(
-                        text = "确定要从歌单中删除选中的 ${selection.count} 首歌曲吗？",
+                        text = p.batchRemoveConfirmMessage(selection.count),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp
                     )
@@ -994,11 +996,11 @@ fun PlaylistScreen(
                             viewModel.batchRemove()
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                    ) { Text("删除", fontWeight = FontWeight.Bold) }
+                    ) { Text(common.delete, fontWeight = FontWeight.Bold) }
                 },
                 dismissButton = {
                     MelodiaTextButton(onClick = { showBatchRemoveConfirm = false }) {
-                        Text("取消", color = MaterialTheme.colorScheme.onSurface)
+                        Text(common.cancel, color = MaterialTheme.colorScheme.onSurface)
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -1030,6 +1032,10 @@ fun PlaylistScreen(
             )
         }
 
+        shareRequest?.let { request ->
+            CollectionShareSheet(request = request, onDismiss = { shareRequest = null })
+        }
+
         if (showMoreMenuSheet && successState != null) {
             val playlist = successState.playlist
             val isKugou = successState.platform == com.lin0721.linmusic.core.source.MusicPlatform.KUGOU
@@ -1052,8 +1058,8 @@ fun PlaylistScreen(
                         .ifEmpty { playlist.tracks.firstOrNull()?.ar.orEmpty() }
                         .filter { it.id > 0L || it.id in successState.artistEntityIds }
                         .distinctBy { it.id }
-                    val artistName = linkedArtists.joinToString(" / ") { it.name }.ifBlank { "未知歌手" }
-                    val resourceLabel = if (isAlbum) "专辑" else "歌单"
+                    val artistName = linkedArtists.joinToString(" / ") { it.name }.ifBlank { common.unknownArtist }
+                    val resourceLabel = if (isAlbum) p.typeAlbum else p.typePlaylist
 
                     val subtitleText = buildString {
                         val author = if (isAlbum) artistName else playlist.creator?.nickname
@@ -1063,7 +1069,7 @@ fun PlaylistScreen(
                         val totalTrackCount = if (playlist.trackIds.isNotEmpty()) playlist.trackIds.size else playlist.tracks.size
                         if (totalTrackCount > 0) {
                             if (isNotEmpty()) append(" · ")
-                            append("${totalTrackCount}首")
+                            append(p.songCountShort(totalTrackCount))
                         }
                     }
 
@@ -1136,7 +1142,7 @@ fun PlaylistScreen(
                             add(
                                 PlaylistMenuItem(
                                     icon = if (successState.isSubscribed) MelodiaIcons.CheckCircleFilled else MelodiaIcons.AddCircle,
-                                    title = if (successState.isSubscribed) "取消收藏$resourceLabel" else "收藏$resourceLabel"
+                                    title = p.toggleSubscribeTitle(successState.isSubscribed, resourceLabel)
                                 ) {
                                     showMoreMenuSheet = false
                                     if (!hasCloudAccount) {
@@ -1150,11 +1156,11 @@ fun PlaylistScreen(
                         add(
                             PlaylistMenuItem(
                                 icon = MelodiaIcons.Person,
-                                title = "跳转至艺人"
+                                title = p.goToArtist
                             ) {
                                 showMoreMenuSheet = false
                                 when (linkedArtists.size) {
-                                    0 -> com.lin0721.linmusic.core.ui.components.ToastManager.showToast("未找到关联艺人信息")
+                                    0 -> com.lin0721.linmusic.core.ui.components.ToastManager.showToast(p.noLinkedArtistToast)
                                     1 -> {
                                         val first = linkedArtists.first()
                                         val eid = successState.artistEntityIds[first.id]
@@ -1178,7 +1184,7 @@ fun PlaylistScreen(
                         add(
                             PlaylistMenuItem(
                                 icon = MelodiaIcons.Queue,
-                                title = "加入播放队列"
+                                title = p.addToQueue
                             ) {
                                 showMoreMenuSheet = false
                                 viewModel.addAllTracksToPlayNext()
@@ -1187,7 +1193,7 @@ fun PlaylistScreen(
                         add(
                             PlaylistMenuItem(
                                 icon = MelodiaIcons.PlaylistAdd,
-                                title = "添加到歌单"
+                                title = p.addToPlaylistTitle
                             ) {
                                 showMoreMenuSheet = false
                                 if (!hasCloudAccount) {
@@ -1198,20 +1204,22 @@ fun PlaylistScreen(
                                 }
                             }
                         )
-                        if (!isKugou && !successState.isReadOnlyKugou && !isPluginCollectionId(playlist.id)) {
+                        if (successState.shareRawId(isAlbum) != null) {
                             add(
                                 PlaylistMenuItem(
                                     icon = MelodiaIcons.Share,
-                                    title = "分享$resourceLabel"
+                                    title = p.shareTitle(resourceLabel)
                                 ) {
                                     showMoreMenuSheet = false
-                                    sharePlaylistOrAlbum(playlist.name, playlist.id)
+                                    openShare(successState)
                                 }
                             )
+                        }
+                        if (!isKugou && !successState.isReadOnlyKugou && !isPluginCollectionId(playlist.id)) {
                             add(
                                 PlaylistMenuItem(
                                     icon = MelodiaIcons.Download,
-                                    title = "下载$resourceLabel"
+                                    title = p.downloadResourceTitle(resourceLabel)
                                 ) {
                                     showMoreMenuSheet = false
                                     showDownloadQualitySheet = true
@@ -1222,7 +1230,7 @@ fun PlaylistScreen(
                             add(
                                 PlaylistMenuItem(
                                     icon = MelodiaIcons.Edit,
-                                    title = "编辑歌单信息"
+                                    title = p.editPlaylistInfoTitle
                                 ) {
                                     showMoreMenuSheet = false
                                     showEditInfoDialog = true
@@ -1231,7 +1239,7 @@ fun PlaylistScreen(
                             add(
                                 PlaylistMenuItem(
                                     icon = MelodiaIcons.Delete,
-                                    title = "删除歌单",
+                                    title = p.deletePlaylistTitle,
                                     isDestructive = true
                                 ) {
                                     showMoreMenuSheet = false
@@ -1353,7 +1361,7 @@ fun PlaylistScreen(
                             }
                         }
                         if (stagedUri != null && coverBytes == null) {
-                            com.lin0721.linmusic.core.ui.components.ToastManager.showToast("读取裁剪后的图片失败")
+                            com.lin0721.linmusic.core.ui.components.ToastManager.showToast(p.readCroppedCoverFailedToast)
                             return@launch
                         }
                         viewModel.updatePlaylistInfoByEntity(
@@ -1380,14 +1388,14 @@ fun PlaylistScreen(
                 onDismissRequest = { showDeleteConfirmDialog = false },
                 title = {
                     Text(
-                        text = "删除歌单",
+                        text = p.deletePlaylistTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 text = {
                     Text(
-                        text = "确定要删除歌单「${playlist.name}」吗？删除后将无法恢复。",
+                        text = p.deletePlaylistConfirmMessage(playlist.name),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp
                     )
@@ -1402,12 +1410,12 @@ fun PlaylistScreen(
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
-                        Text("删除", fontWeight = FontWeight.Bold)
+                        Text(common.delete, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     MelodiaTextButton(onClick = { showDeleteConfirmDialog = false }) {
-                        Text("取消", color = MaterialTheme.colorScheme.onSurface)
+                        Text(common.cancel, color = MaterialTheme.colorScheme.onSurface)
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -1420,14 +1428,14 @@ fun PlaylistScreen(
                 onDismissRequest = { showDiscardConfirmDialog = false },
                 title = {
                     Text(
-                        text = "放弃修改？",
+                        text = p.discardReorderTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 text = {
                     Text(
-                        text = "当前调整的歌曲顺序尚未保存，确定要放弃修改吗？",
+                        text = p.discardReorderMessage,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp
                     )
@@ -1440,12 +1448,12 @@ fun PlaylistScreen(
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
-                        Text("放弃", fontWeight = FontWeight.Bold)
+                        Text(p.discardAction, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     MelodiaTextButton(onClick = { showDiscardConfirmDialog = false }) {
-                        Text("继续调整", color = MaterialTheme.colorScheme.onSurface)
+                        Text(p.continueEditingAction, color = MaterialTheme.colorScheme.onSurface)
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -1462,3 +1470,16 @@ private data class PlaylistMenuItem(
     val isDestructive: Boolean = false,
     val onClick: () -> Unit
 )
+
+// 分享用的平台 id：网易云取数字 id，酷狗取 entityId 中的原始 id；本地、插件、酷狗只读推荐页返回 null
+private fun PlaylistUiState.Success.shareRawId(isAlbum: Boolean): String? {
+    if (isReadOnlyKugou) return null
+    return when (platform) {
+        MusicPlatform.NETEASE -> playlist.id.takeIf { it > 0L && !isPluginCollectionId(it) }?.toString()
+        MusicPlatform.KUGOU -> {
+            val parsed = if (isAlbum) AlbumId.parseOrNull(entityId) else PlaylistId.parseOrNull(entityId)
+            parsed?.takeIf { it.platform == MusicPlatform.KUGOU }?.rawId
+        }
+        else -> null
+    }
+}

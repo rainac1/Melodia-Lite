@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lin0721.linmusic.core.i18n.S
 import com.lin0721.linmusic.core.ui.components.MelodiaIconButton
 import com.lin0721.linmusic.core.ui.interaction.pressable
 import com.lin0721.linmusic.core.ui.theme.LocalUiMotion
@@ -70,6 +71,7 @@ fun PlayerActionRow(
     val resolvedButtons = remember(buttons, playerButtonLayout) {
         PlayerButtonLayout.resolveActionButtons(buttons, playerButtonLayout)
     }
+    val coreStrings = S.player.core
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(MelodiaSpacing.xs),
@@ -84,7 +86,7 @@ fun PlayerActionRow(
                             connectedDevice != null -> deviceIcon(connectedDevice.type)
                             else -> MelodiaIcons.Devices
                         },
-                        contentDescription = "连接设备",
+                        contentDescription = coreStrings.connectDeviceDesc,
                         tint = if (remoteDeviceName != null || connectedDevice != null) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -94,11 +96,11 @@ fun PlayerActionRow(
                     )
                 }
                 "queue" -> MelodiaIconButton(onClick = onQueueClick) {
-                    Icon(MelodiaIcons.Queue, contentDescription = "播放队列", tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
+                    Icon(MelodiaIcons.Queue, contentDescription = coreStrings.queueDesc, tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
                 }
                 "share" -> if (onShareClick != null) {
                     MelodiaIconButton(onClick = onShareClick) {
-                        Icon(MelodiaIcons.Share, contentDescription = "分享", tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
+                        Icon(MelodiaIcons.Share, contentDescription = coreStrings.shareDesc, tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
                     }
                 }
                 "quality" -> if (isPodcast && onSpeedClick != null) {
@@ -107,18 +109,18 @@ fun PlayerActionRow(
                     QualityBadgeText(label = qualityLabel, onClick = onQualityClick)
                 }
                 "more" -> MelodiaIconButton(onClick = onMoreClick) {
-                    Icon(MelodiaIcons.MoreVert, contentDescription = "更多", tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
+                    Icon(MelodiaIcons.MoreVert, contentDescription = coreStrings.moreDesc, tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
                 }
                 "sleepTimer" -> MelodiaIconButton(onClick = onSleepTimerClick) {
                     Icon(
                         MelodiaIcons.Moon,
-                        contentDescription = "定时停止",
+                        contentDescription = coreStrings.sleepTimerDesc,
                         tint = if (sleepTimerActive) MaterialTheme.colorScheme.primary else MelodiaColors.TextSecondary,
                         modifier = Modifier.size(24.dp)
                     )
                 }
                 "comments" -> MelodiaIconButton(onClick = onCommentsClick) {
-                    Icon(MelodiaIcons.Comment, contentDescription = "评论", tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
+                    Icon(MelodiaIcons.Comment, contentDescription = coreStrings.commentsDesc, tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
                 }
             }
         }
@@ -213,6 +215,8 @@ fun ActionButtons(
     val outputDeviceTint = if (isDeviceHighlighted) MaterialTheme.colorScheme.primary else MelodiaColors.TextSecondary
     val outputDeviceLabel = remoteDeviceName ?: connectedDevice?.let { deviceLabel(it) }
 
+    val coreStrings = S.player.core
+    val lyricsStrings = S.player.lyrics
     // 依次排入设备、音质/播客倍速、按钮三个槽位，见 ActionRowLayout
     ActionRowLayout(
         modifier = Modifier
@@ -232,7 +236,7 @@ fun ActionButtons(
                         onClick = onOutputDeviceClick,
                         modifier = Modifier.offset(x = (-12).dp)
                     ) {
-                        Icon(outputDeviceIcon, contentDescription = "连接设备", tint = outputDeviceTint, modifier = Modifier.size(24.dp))
+                        Icon(outputDeviceIcon, contentDescription = coreStrings.connectDeviceDesc, tint = outputDeviceTint, modifier = Modifier.size(24.dp))
                     }
                     if (outputDeviceLabel != null) {
                         Text(
@@ -267,8 +271,8 @@ fun ActionButtons(
                 if (showLyricsControls) {
                     val hasAnySecondary = hasTranslation || hasRoma
                     val (badgeText, badgeSub) = when (secondaryMode) {
-                        "roma" -> "音" to "A"
-                        else -> "文" to "A"
+                        "roma" -> lyricsStrings.badgeRomaPrimary to lyricsStrings.badgeSecondaryChar
+                        else -> lyricsStrings.badgeTranslationPrimary to lyricsStrings.badgeSecondaryChar
                     }
                     val badgeTint = when {
                         !hasAnySecondary -> MelodiaColors.TextSecondary.copy(alpha = 0.35f)
@@ -305,7 +309,7 @@ fun ActionButtons(
                         MelodiaIconButton(onClick = onLyricsSettingsClick) {
                             Icon(
                                 imageVector = MelodiaIcons.Tune,
-                                contentDescription = "歌词设置",
+                                contentDescription = lyricsStrings.lyricSettingsDesc,
                                 tint = MelodiaColors.TextSecondary,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -321,28 +325,28 @@ fun ActionButtons(
                             MelodiaIconButton(onClick = onShareClick, modifier = btnModifier) {
                                 Icon(
                                     imageVector = MelodiaIcons.Share,
-                                    contentDescription = "分享",
+                                    contentDescription = coreStrings.shareDesc,
                                     tint = MelodiaColors.TextSecondary,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
                         "queue" -> MelodiaIconButton(onClick = onQueueClick, modifier = btnModifier) {
-                            Icon(MelodiaIcons.Queue, contentDescription = "播放队列", tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
+                            Icon(MelodiaIcons.Queue, contentDescription = coreStrings.queueDesc, tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
                         }
                         "more" -> MelodiaIconButton(onClick = onMoreClick, modifier = btnModifier) {
-                            Icon(MelodiaIcons.MoreVert, contentDescription = "更多", tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
+                            Icon(MelodiaIcons.MoreVert, contentDescription = coreStrings.moreDesc, tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
                         }
                         "sleepTimer" -> MelodiaIconButton(onClick = onSleepTimerClick, modifier = btnModifier) {
                             Icon(
                                 MelodiaIcons.Moon,
-                                contentDescription = "定时关闭",
+                                contentDescription = coreStrings.sleepTimerDesc,
                                 tint = if (sleepTimerActive) MaterialTheme.colorScheme.primary else MelodiaColors.TextSecondary,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
                         "comments" -> MelodiaIconButton(onClick = onCommentsClick, modifier = btnModifier) {
-                            Icon(MelodiaIcons.Comment, contentDescription = "评论", tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
+                            Icon(MelodiaIcons.Comment, contentDescription = coreStrings.commentsDesc, tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
                         }
                     }
                 }
