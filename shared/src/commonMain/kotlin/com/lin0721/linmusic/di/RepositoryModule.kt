@@ -39,6 +39,7 @@ import com.lin0721.linmusic.feature.music.data.MusicRepository
 import com.lin0721.linmusic.feature.music.data.MusicRepositoryImpl
 import com.lin0721.linmusic.feature.home.data.HomeRepository
 import com.lin0721.linmusic.feature.home.data.HomeRepositoryImpl
+import com.lin0721.linmusic.feature.home.domain.StartIntelligenceModeUseCase
 import com.lin0721.linmusic.feature.artist.data.ArtistRepository
 import com.lin0721.linmusic.feature.artist.data.ArtistRepositoryImpl
 import com.lin0721.linmusic.feature.message.data.MessageRepository
@@ -143,7 +144,7 @@ val repositoryModule = module {
     }
     singleOf(::PodcastRepositoryImpl) { bind<PodcastRepository>() }
     // 播放器里的播客订阅状态，迷你条与全屏播放页共用，随进程存活
-    single { PodcastPlayerController(CoroutineScope(SupervisorJob() + Dispatchers.Main), get(), get(), get(), get()) }
+    single { PodcastPlayerController(CoroutineScope(SupervisorJob() + Dispatchers.Main), get(), get(), get(), get(), getOrNull()) }
 
     // 歌曲列表最高音质徽标的补查缓存，两端列表共用，随进程存活；启动时加载持久化缓存
     single(createdAtStart = true) {
@@ -397,18 +398,22 @@ val repositoryModule = module {
     // 拉取已红心歌曲 ID（跨 artist/player/playlist 域共用）
     singleOf(::LoadLikedSongIdsUseCase)
 
+    // 开启心动模式（首页与桌面小组件共用，延迟取平台播放器）
+    factory { StartIntelligenceModeUseCase(playbackRepository = get(), playbackController = get()) }
+
     // 跨模块歌单变更事件总线
     singleOf(::PlaylistMutationBus)
 
     // 个人主页数据仓储
     singleOf(::ProfileRepositoryImpl) { bind<ProfileRepository>() }
 
-    // 网易云外链与剪贴板识别、预览元数据解析
+    // 多平台外链与剪贴板识别、预览元数据解析
     single {
         LinkPreviewResolver(
             playbackRepository = getOrNull<PlaybackRepository>() ?: get<PlaybackRepositoryImpl>(),
             playlistRepository = get(),
-            artistRepository = get()
+            artistRepository = get(),
+            kugouPlaybackService = getOrNull()
         )
     }
     single { SongLinkRequests() }

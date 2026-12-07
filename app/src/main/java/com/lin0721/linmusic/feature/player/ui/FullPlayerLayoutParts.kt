@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lin0721.linmusic.core.player.PersonalFmMode
 import com.lin0721.linmusic.core.player.PlayMode
+import com.lin0721.linmusic.core.player.PlaybackController
+import com.lin0721.linmusic.core.player.PodcastSeekPolicy
+import com.lin0721.linmusic.core.player.PodcastSpeedPolicy
 import com.lin0721.linmusic.core.player.playSourceText
 import com.lin0721.linmusic.core.plugin.LayoutHeader
 import com.lin0721.linmusic.core.plugin.LayoutNodeType
@@ -108,7 +111,9 @@ class FullPlayerLayoutParts(
     val isIntelligencePreferred: Boolean = false,
     val isHeartModeAvailable: Boolean = true,
     val onToggleIntelligence: () -> Unit = {},
-    val onDislikeNotSupported: () -> Unit = {}
+    val onDislikeNotSupported: () -> Unit = {},
+    val playbackSpeed: Float = PodcastSpeedPolicy.DEFAULT_SPEED,
+    val onSpeedClick: (() -> Unit)? = null
 ) {
     // $player 绑定的取值；本对象每次重组都重建，算一次即可
     val binding: PlayerBindingState by lazy {
@@ -253,8 +258,8 @@ class FullPlayerLayoutParts(
                 isIntelligencePreferred = isIntelligencePreferred,
                 isHeartModeAvailable = isHeartModeAvailable,
                 onToggleIntelligence = onToggleIntelligence,
-                onSeekBack = { onSeek((currentPositionProvider() - 15_000L).coerceAtLeast(0L)) },
-                onSeekForward = { onSeek((currentPositionProvider() + 15_000L).coerceAtMost(displayDuration.coerceAtLeast(0L))) },
+                onSeekBack = { onSeek(PodcastSeekPolicy.seekBackTarget(currentPositionProvider())) },
+                onSeekForward = { onSeek(PodcastSeekPolicy.seekForwardTarget(currentPositionProvider(), displayDuration)) },
                 sleepTimerActive = sleepTimerActive,
                 onSleepTimerClick = onSleepTimerClick,
                 onDislikeNotSupported = onDislikeNotSupported
@@ -272,7 +277,10 @@ class FullPlayerLayoutParts(
                 onSleepTimerClick = onSleepTimerClick,
                 sleepTimerActive = sleepTimerActive,
                 onCommentsClick = onCommentsClick,
-                playerButtonLayout = playerButtonLayout
+                playerButtonLayout = playerButtonLayout,
+                isPodcast = podcast.isPodcast,
+                playbackSpeed = playbackSpeed,
+                onSpeedClick = onSpeedClick
             )
             LayoutNodeType.TIME -> LayoutTimeText(node, currentPositionProvider, displayDuration, modifier)
             LayoutNodeType.COLLAPSE_BUTTON -> FullPlayerCollapseButtons(onClose, onToggleSidebarFullscreen, isSidebarFullscreen, modifier)

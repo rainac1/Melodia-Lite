@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,7 +40,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.window.Dialog
+import com.lin0721.linmusic.core.model.DOWNLOAD_QUALITY_LEVELS
 import com.lin0721.linmusic.core.model.getQualityDisplayName
+import com.lin0721.linmusic.core.model.qualityRank
 import com.lin0721.linmusic.core.plugin.LocalPluginCommands
 import com.lin0721.linmusic.core.plugin.PluginMenuLocation
 import com.lin0721.linmusic.core.plugin.pluginSongArgs
@@ -111,7 +114,8 @@ fun SongMoreOptionsSheet(
         sheetState = sheetState,
         containerColor = MelodiaColors.Background,
         shape = BottomSheetShape,
-        dragHandle = { MelodiaDragHandle() }
+        dragHandle = { MelodiaDragHandle() },
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) }
     ) {
         val nestedScrollConnection = remember(sheetState) {
             object : NestedScrollConnection {
@@ -126,9 +130,11 @@ fun SongMoreOptionsSheet(
             }
         }
 
+        val maxSheetContentHeight = (LocalConfiguration.current.screenHeightDp * 0.85f).dp
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = maxSheetContentHeight)
                 .nestedScroll(nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
@@ -404,7 +410,7 @@ fun SongMoreOptionsSheet(
                             modifier = Modifier.weight(1f)
                         )
                         // VIP Tag
-                        if (currentQuality == "lossless" || currentQuality == "hires" || currentQuality == "jymaster") {
+                        if (qualityRank(currentQuality) >= qualityRank("lossless")) {
                             Box(
                                 modifier = Modifier
                                     .border(1.dp, MelodiaColors.Accent, RoundedCornerShape(4.dp))
@@ -422,13 +428,7 @@ fun SongMoreOptionsSheet(
 
                     if (showQualityDialog) {
                         val qualitySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-                        val qualities = listOf(
-                            "standard" to "标准音质",
-                            "exhigh" to "极高音质",
-                            "lossless" to "无损音质 (FLAC)",
-                            "hires" to "Hi-Res 无损",
-                            "jymaster" to "超清母带"
-                        )
+                        val qualities = DOWNLOAD_QUALITY_LEVELS.map { it to getQualityDisplayName(it) }
                         ModalBottomSheet(
                             onDismissRequest = { showQualityDialog = false },
                             sheetState = qualitySheetState,
@@ -439,6 +439,7 @@ fun SongMoreOptionsSheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
                                     .navigationBarsPadding()
                                     .padding(start = MelodiaSpacing.lg, end = MelodiaSpacing.lg, bottom = MelodiaSpacing.lg)
                             ) {

@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
+import com.lin0721.linmusic.core.player.PodcastSpeedPolicy
 import com.lin0721.linmusic.core.preferences.PlayerButtonLayout
 import com.lin0721.linmusic.core.preferences.PlayerButtonLayoutConfig
 import com.lin0721.linmusic.core.ui.icons.MelodiaIcons
@@ -61,7 +62,10 @@ fun PlayerActionRow(
     onCommentsClick: () -> Unit = {},
     onLyricsClick: () -> Unit = {},
     onLyricsSettingsClick: () -> Unit = {},
-    playerButtonLayout: PlayerButtonLayoutConfig = PlayerButtonLayout.DEFAULT
+    playerButtonLayout: PlayerButtonLayoutConfig = PlayerButtonLayout.DEFAULT,
+    isPodcast: Boolean = false,
+    playbackSpeed: Float = PodcastSpeedPolicy.DEFAULT_SPEED,
+    onSpeedClick: (() -> Unit)? = null
 ) {
     val resolvedButtons = remember(buttons, playerButtonLayout) {
         PlayerButtonLayout.resolveActionButtons(buttons, playerButtonLayout)
@@ -97,7 +101,11 @@ fun PlayerActionRow(
                         Icon(MelodiaIcons.Share, contentDescription = "分享", tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
                     }
                 }
-                "quality" -> QualityBadgeText(label = qualityLabel, onClick = onQualityClick)
+                "quality" -> if (isPodcast && onSpeedClick != null) {
+                    PodcastSpeedChipButton(speed = playbackSpeed, onClick = onSpeedClick)
+                } else {
+                    QualityBadgeText(label = qualityLabel, onClick = onQualityClick)
+                }
                 "more" -> MelodiaIconButton(onClick = onMoreClick) {
                     Icon(MelodiaIcons.MoreVert, contentDescription = "更多", tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
                 }
@@ -113,6 +121,9 @@ fun PlayerActionRow(
                     Icon(MelodiaIcons.Comment, contentDescription = "评论", tint = MelodiaColors.TextSecondary, modifier = Modifier.size(24.dp))
                 }
             }
+        }
+        if (isPodcast && onSpeedClick != null && "quality" !in resolvedButtons) {
+            PodcastSpeedChipButton(speed = playbackSpeed, onClick = onSpeedClick)
         }
     }
 }
@@ -180,7 +191,10 @@ fun ActionButtons(
     onSleepTimerClick: () -> Unit = {},
     sleepTimerActive: Boolean = false,
     onCommentsClick: () -> Unit = {},
-    onLyricsClick: () -> Unit = {}
+    onLyricsClick: () -> Unit = {},
+    isPodcast: Boolean = false,
+    playbackSpeed: Float = PodcastSpeedPolicy.DEFAULT_SPEED,
+    onSpeedClick: (() -> Unit)? = null
 ) {
     val resolvedActions = remember(playerButtonLayout) {
         PlayerButtonLayout.resolveActionButtons(emptyList(), playerButtonLayout)
@@ -199,7 +213,7 @@ fun ActionButtons(
     val outputDeviceTint = if (isDeviceHighlighted) MaterialTheme.colorScheme.primary else MelodiaColors.TextSecondary
     val outputDeviceLabel = remoteDeviceName ?: connectedDevice?.let { deviceLabel(it) }
 
-    // 依次排入设备、音质、按钮三个槽位，见 ActionRowLayout
+    // 依次排入设备、音质/播客倍速、按钮三个槽位，见 ActionRowLayout
     ActionRowLayout(
         modifier = Modifier
             .fillMaxWidth()
@@ -236,7 +250,12 @@ fun ActionButtons(
             }
         }
         Box {
-            if (showQuality) {
+            if (isPodcast && onSpeedClick != null) {
+                PodcastSpeedChipButton(
+                    speed = playbackSpeed,
+                    onClick = onSpeedClick
+                )
+            } else if (showQuality) {
                 QualityBadgeText(label = qualityLabel, onClick = onQualityClick)
             }
         }

@@ -67,6 +67,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // 仅打包中英文资源
+    androidResources {
+        localeFilters += listOf("zh", "zh-rCN", "zh-rTW", "zh-rHK", "en")
+    }
+
     // USB 独占输出的原生层：libusb 与等时输出流
     externalNativeBuild {
         cmake {
@@ -91,6 +96,11 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
+            // 仅 release 过滤架构，保留 debug 的模拟器架构兼容
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -113,8 +123,23 @@ android {
         aidl = true
     }
     packaging {
+        // 开启 DEX 与原生库压缩存储以减小安装包体积
         dex {
-            useLegacyPackaging = false
+            useLegacyPackaging = true
+        }
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += setOf(
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json",
+                "META-INF/versions/9/previous-compilation-data.bin"
+            )
         }
     }
     testOptions {
@@ -147,6 +172,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.glance.appwidget)
 
     // Network
     implementation(libs.okhttp)
@@ -176,7 +202,6 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.android.image.cropper)
     implementation(libs.zxing.core)
-    implementation(libs.bouncycastle)
     implementation(libs.androidx.profileinstaller)
     baselineProfile(project(":baselineprofile"))
 

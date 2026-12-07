@@ -15,6 +15,8 @@ import com.lin0721.linmusic.core.player.PlaybackController
 import com.lin0721.linmusic.core.player.PlaybackTrackMeta
 import com.lin0721.linmusic.core.player.PlatformPlaybackRouter
 import com.lin0721.linmusic.core.player.PlayerManager
+import com.lin0721.linmusic.core.player.PlayerPageRequests
+import com.lin0721.linmusic.core.player.CurrentTrackLike
 import com.lin0721.linmusic.core.player.SleepTimerRequests
 import com.lin0721.linmusic.core.player.ExternalInterruptionResumeController
 import com.lin0721.linmusic.core.player.ffmpeg.FfmpegComponentManager
@@ -50,6 +52,7 @@ val playerModule = module {
             get(),
             get(),
             get(),
+            getOrNull(),
             getOrNull(),
             getOrNull(),
             getOrNull()
@@ -99,6 +102,8 @@ val playerModule = module {
     }
     single { LanLinkMediaRouteCoordinator(androidContext(), get(), get(), get()) }
     single { SleepTimerRequests() }
+    single { PlayerPageRequests() }
+    single { CurrentTrackLike(get<PlayerManager>(), get(), get(), get(), get()) }
     // 离线时的可播放判定：已下载 + 播放缓存已完整
     single<CachedAudioIndex> { AndroidCachedAudioIndex(androidContext(), get(), get()) }
 }

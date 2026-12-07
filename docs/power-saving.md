@@ -2,7 +2,7 @@
 
 本仓库是 Melodia 的 **Android 专属功耗优化分支**。项目目标并非与上游保持功能对等，而是在 Android 端尽可能减少后台唤醒、常驻渲染与无效网络请求；同时保持共享层与核心目录结构贴近上游，使后续 `git merge upstream/main` 的维护成本可控。
 
-当前上游基线：`v2.5.0-beta.3+`（`c5f23661`，2026-12-03）。
+当前上游基线：`v2.5.0+`（`ed0fda27`，2026-12-07）。
 
 ---
 
@@ -10,7 +10,7 @@
 
 1. **只删主动实现，保留被动模型**：共享层的数据模型、设置项声明与插件结构尽量与上游保持一致，Android 端不加载、不渲染对应特性，避免无谓的跨层分叉。
 2. **明确移除的功能**：桌面端模块与桌面测试、歌词运行时与全部歌词 UI、Karaoke 逐字动画、播放器动态背景逐帧渲染、原生插件实现。
-3. **随上游保留的功能**：酷狗多平台账号与混排歌单、DLNA 投屏（按需发现/投放）、多账户切换、私信/消息页、一起听、私人 FM、局域网联动（默认关闭）、按需下载 ffmpeg 解码组件、音质流参数详情与列表最高音质本地缓存、外链与剪贴板识别、通知栏与播放页按钮自定义、界面精简开关、预见式返回、本地下载识别、Store 缓存架构、按需渲染的分享卡片等。这些能力默认不产生额外常驻后台开销，或仅在用户主动开启/进入对应页面时工作。
+3. **随上游保留的功能**：播放控制与每日推荐桌面小组件（按需刷新）、中英双语国际化、酷狗多平台账号与混排歌单、DLNA 投屏（按需发现/投放）、多账户切换、私信/消息页、一起听、私人 FM、局域网联动（默认关闭）、按需下载 ffmpeg 解码组件、音质流参数详情与列表最高音质本地缓存、外链与剪贴板识别、通知栏与播放页按钮自定义、界面精简开关、预见式返回、本地下载识别、Store 缓存架构、播客进度记忆与对称快进退、按需渲染的分享卡片（含二维码与多平台深链）等。这些能力默认不产生额外常驻后台开销，或仅在用户主动开启/进入对应页面/放置组件时工作。
 
 ---
 
@@ -19,7 +19,8 @@
 | 能力 | 状态 | 说明 |
 | --- | --- | --- |
 | 桌面端（`desktopApp`）、桌面源集/测试、Windows 打包与官网 | 已移除 | 仅保留 Android 端（`:app`、`:shared`、`:baselineprofile`） |
-| 歌词运行时、全屏/迷你/悬浮/外部歌词、歌词设置、播放器歌词分享入口 | 已移除 | `LyricsResolver` 与 `PlayerViewModel` 歌词状态已移除 |
+| 歌词运行时、全屏/迷你/悬浮/外部歌词、歌词设置、歌词桌面小组件、播放器歌词分享入口 | 已移除 | `LyricsResolver`、`LyricSpringEngine`、`LyricWidget` 与 `PlayerViewModel` 歌词状态已移除 |
+| 播放控制与每日推荐桌面小组件（`PlaybackWidget` / `DailyWidget`） | 保留（按需） | 未放置组件时不订阅刷新；日推 24h 定时任务（`DailyWidgetRefreshWorker`）仅在用户实际放置日推小组件后才调度，移除全部实例后自动取消 |
 | Karaoke 逐字动画、播放器动态背景 / Mesh 动画 | 已移除 | 播放器统一使用静态渐变背景 |
 | 原生插件实现（`plugin-api`） | 已移除 | 保留 `NativePluginHost` 接口定义，Android 端注入为 `null` |
 | 共享歌词模型、`FloatingLyric*` 设置项、插件歌词与桌面布局枚举 | 保留（被动） | 仅保留类型定义与配置解析，不主动加载或渲染 |
@@ -43,6 +44,7 @@
 | 外部打断恢复兜底轮询（`ExternalInterruptionResumeController`） | `3s` | 主要依赖系统 `AudioPlaybackCallback`，定时轮询仅作兜底 |
 | 应用更新检查（`MelodiaApplication`） | 前台可见后延迟 `3s` 检查 | 等待 `AppVisibility.foreground == true`，避免后台被媒体键或蓝牙拉起时触发网络唤醒 |
 | 私信未读轮询（`PrivateUnreadMonitor`） | 仅前台每 `60s` 轮询 | 随 `MelodiaApp` 生命周期 `ON_START` / `ON_STOP` 启停，退至后台即停止 |
+| 日推桌面小组件刷新（`DailyWidgetRefreshWorker`） | 仅放置组件后每 `24h` 刷新 | `WidgetAvailabilityController` / `DailyWidgetReceiver` / `DailyWidgetRefreshWorker` 三重校验 `isWidgetPlaced`，未放置日推小组件时绝不调度或执行后台任务 |
 | 内存回收（`MelodiaApplication.onTrimMemory`） | 退至后台或低内存时清理 | 清理 Coil 内存缓存并裁剪空闲 LX 插件沙箱 |
 | 蓝牙常驻广播 | 已移除 | 移除原版 `BluetoothReceiver` 常驻 ACL 广播接收器 |
 
