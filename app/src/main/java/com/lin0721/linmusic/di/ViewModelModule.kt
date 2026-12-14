@@ -10,6 +10,9 @@ import java.io.File
 import org.koin.android.ext.koin.androidContext
 import com.lin0721.linmusic.feature.home.ui.DailyRecommendViewModel
 import com.lin0721.linmusic.feature.home.ui.HomeViewModel
+import com.lin0721.linmusic.feature.music.ui.KugouCategoryPlaylistsViewModel
+import com.lin0721.linmusic.feature.music.ui.KugouFollowNewViewModel
+import com.lin0721.linmusic.feature.music.ui.KugouMusicViewModel
 import com.lin0721.linmusic.feature.music.ui.MusicViewModel
 import com.lin0721.linmusic.feature.music.ui.StyleDetailViewModel
 import com.lin0721.linmusic.feature.podcast.ui.PodcastCategoryViewModel
@@ -31,6 +34,7 @@ import com.lin0721.linmusic.feature.listentogether.ui.RoomSongPickerViewModel
 import com.lin0721.linmusic.feature.message.ui.MessageViewModel
 import com.lin0721.linmusic.feature.message.ui.PrivateChatViewModel
 import com.lin0721.linmusic.feature.message.ui.ShareToFriendViewModel
+import com.lin0721.linmusic.feature.profile.ui.KugouProfileViewModel
 import com.lin0721.linmusic.feature.profile.ui.ProfileViewModel
 import com.lin0721.linmusic.feature.recent.ui.RecentPlayViewModel
 import com.lin0721.linmusic.feature.cloud.ui.CloudViewModel
@@ -82,7 +86,10 @@ val viewModelModule = module {
         )
     }
     viewModelOf(::MusicViewModel)
-    viewModel { DailyRecommendViewModel(get(), get(), get(), get(), get(), getOrNull()) }
+    viewModel { KugouMusicViewModel(get(), get(), get(), getOrNull()) }
+    viewModel { KugouFollowNewViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull()) }
+    viewModel { KugouCategoryPlaylistsViewModel(get(), get(), get(), getOrNull()) }
+    viewModel { DailyRecommendViewModel(get(), get(), get(), get(), get(), getOrNull(), artistAvatarResolver = getOrNull()) }
     viewModelOf(::StyleDetailViewModel)
     viewModelOf(::PodcastHomeViewModel)
     viewModelOf(::PodcastSubscribedViewModel)
@@ -123,7 +130,8 @@ val viewModelModule = module {
             settingsPreferences = getOrNull(),
             platformDiscoverRouter = getOrNull(),
             playlistContentStore = getOrNull(),
-            libraryListStore = getOrNull()
+            libraryListStore = getOrNull(),
+            artistAvatarResolver = getOrNull()
         )
     }
     viewModelOf(::ArtistViewModel)
@@ -146,7 +154,9 @@ val viewModelModule = module {
             songQualityCache = getOrNull(),
             platformSearchRouter = getOrNull(),
             platformArtistRouter = getOrNull(),
-            libraryListStore = getOrNull()
+            libraryListStore = getOrNull(),
+            artistAvatarResolver = getOrNull(),
+            platformAlbumRepository = getOrNull()
         )
     }
     viewModelOf(::PlaylistCategoryViewModel)
@@ -198,7 +208,32 @@ val viewModelModule = module {
     viewModelOf(::LocalMusicSettingsViewModel)
     viewModelOf(::LocalTagEditorViewModel)
     viewModelOf(::NewWorksViewModel)
-    viewModelOf(::PlayerViewModel)
+    // 参数达到 Koin 构造引用的 22 个上限，显式列出避免后续新增参数静默置空
+    viewModel {
+        PlayerViewModel(
+            loadLikedSongIdsUseCase = get(),
+            networkStateProvider = get(),
+            playerRepository = get(),
+            playbackRepository = get(),
+            artistRepository = get(),
+            commentRepository = get(),
+            songLikeRepository = get(),
+            songCollectDelegate = get(),
+            playerManager = get(),
+            userPreferences = get(),
+            settingsPreferences = get(),
+            resourceProvider = get(),
+            songDownloadManager = get(),
+            podcastPlayer = get(),
+            qqSongIdResolver = get(),
+            platformCommentRouter = getOrNull(),
+            platformDiscoverRouter = getOrNull(),
+            kugouArtistService = getOrNull(),
+            kugouTrackLinkResolver = getOrNull(),
+            libraryListStore = getOrNull(),
+            artistAvatarResolver = getOrNull()
+        )
+    }
     viewModelOf(::SettingsViewModel)
     viewModelOf(::LoginViewModel)
     single { OnboardingCoverSource.fromRepository(get(), File(androidContext().cacheDir, "onboarding_covers.json")) }
@@ -211,6 +246,7 @@ val viewModelModule = module {
     viewModelOf(::ListenTogetherViewModel)
     viewModelOf(::RoomSongPickerViewModel)
     viewModelOf(::ProfileViewModel)
+    viewModel { KugouProfileViewModel(get(), get<KugouAuthProvider>(), get()) }
     viewModelOf(::FollowListViewModel)
 
 }

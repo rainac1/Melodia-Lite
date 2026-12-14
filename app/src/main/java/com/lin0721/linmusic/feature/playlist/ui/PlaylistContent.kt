@@ -421,7 +421,8 @@ fun PlaylistContent(
                     selectionUi        = selectionUi,
                     externalPlatforms  = externalPlatforms,
                     showIndex          = showTrackIndex,
-                    animateItems       = animateSortTransition && searchQuery.isEmpty() && pendingLocateTrackId == null
+                    animateItems       = animateSortTransition && searchQuery.isEmpty() && pendingLocateTrackId == null,
+                    onSwipeToQueue     = onAddToPlayNext
                 )
 
                 if (isLoadingMoreTracks) {
@@ -445,7 +446,8 @@ fun PlaylistContent(
                     onRefreshRecommendations = onRefreshRecommendations,
                     onPlaySong               = onPlayRecommendedSong,
                     onAddRecommendSong       = onAddRecommendSong,
-                    showIndex                = showTrackIndex
+                    showIndex                = showTrackIndex,
+                    onSwipeToQueue           = onAddToPlayNext
                 )
             }
 
@@ -583,7 +585,7 @@ fun PlaylistContent(
             onRequireLogin = onRequireLogin,
             canRemoveFromPlaylist = canRemoveFromPlaylist,
             onRemoveFromPlaylist = onRemoveFromPlaylist,
-            onDownloadClick = onDownloadSongClick.takeIf { !isKugouOrExternal },
+            onDownloadClick = onDownloadSongClick.takeIf { !isExternal && (isKugou || track.id > 0L) },
             showArtistOption = if (isKugou) hasLinkedArtist else !isExternal,
             showAlbumOption = if (isKugou) hasLinkedAlbum else !isExternal,
             onReduceRecommend = if (playlist.id == -1L && selectedHistoryDate == "今天" && isLoggedIn) {

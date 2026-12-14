@@ -103,32 +103,98 @@ fun PlaybackControls(
     val leftKey = if (prevIdx > 0) resolvedButtons[0] else null
     val rightKey = if (nextIdx >= 0 && nextIdx < resolvedButtons.lastIndex) resolvedButtons[nextIdx + 1] else null
 
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = MelodiaSpacing.lg)
-            .padding(top = MelodiaSpacing.xs),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(top = MelodiaSpacing.xs)
     ) {
-        if (leftKey != null) {
-            if (!isPersonalFm && leftKey == PlayerButton.SHUFFLE.key && (isRoaming || isIntelligence)) {
-                MelodiaIconButton(
-                    onClick = {
-                        if (isRoaming) onDisableRoaming() else onDisableIntelligence()
-                    },
-                    modifier = Modifier.offset(x = (-10).dp)
-                ) {
-                    Icon(
-                        imageVector = if (isRoaming) MelodiaIcons.Infinity else MelodiaIcons.Sparkle,
-                        contentDescription = null,
-                        tint = MelodiaColors.TextPrimary,
-                        modifier = Modifier.size(28.dp)
+        val metrics = calculatePlaybackControlsMetrics(maxWidth + MelodiaSpacing.lg * 2)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (leftKey != null) {
+                if (!isPersonalFm && leftKey == PlayerButton.SHUFFLE.key && (isRoaming || isIntelligence)) {
+                    MelodiaIconButton(
+                        onClick = {
+                            if (isRoaming) onDisableRoaming() else onDisableIntelligence()
+                        },
+                        modifier = Modifier
+                            .offset(x = -metrics.slotOffset)
+                            .size(metrics.slotSize)
+                    ) {
+                        Icon(
+                            imageVector = if (isRoaming) MelodiaIcons.Infinity else MelodiaIcons.Sparkle,
+                            contentDescription = null,
+                            tint = MelodiaColors.TextPrimary,
+                            modifier = Modifier.size(metrics.modeIconSize)
+                        )
+                    }
+                } else {
+                    PlayerSlotButton(
+                        buttonKey = leftKey,
+                        playMode = playMode,
+                        onToggleShuffle = onToggleShuffle,
+                        onToggleRepeat = onToggleRepeat,
+                        isPersonalFm = isPersonalFm,
+                        onTrashFm = onTrashFm,
+                        isLiked = isLiked,
+                        onToggleLike = onToggleLike,
+                        isHeartModeActive = isIntelligencePreferred || isIntelligence,
+                        isHeartModeAvailable = isHeartModeAvailable,
+                        onToggleIntelligence = onToggleIntelligence,
+                        onSeekBack = onSeekBack,
+                        onSeekForward = onSeekForward,
+                        sleepTimerActive = sleepTimerActive,
+                        onSleepTimerClick = onSleepTimerClick,
+                        onDislikeNotSupported = onDislikeNotSupported,
+                        iconSize = metrics.modeIconSize,
+                        modifier = Modifier
+                            .offset(x = -metrics.slotOffset)
+                            .size(metrics.slotSize)
                     )
                 }
             } else {
+                Spacer(Modifier.size(metrics.slotSize))
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(metrics.transportGap),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val outlined = outlinedControls
+                val transportModifier = Modifier
+                    .size(metrics.transportButtonSize)
+                    .then(if (outlined) Modifier.border(1.dp, MelodiaColors.Outline, CircleShape) else Modifier)
+                MelodiaIconButton(
+                    onClick = onPlayPrevious,
+                    enabled = !isPersonalFm,
+                    style = MelodiaPress.Transport,
+                    modifier = transportModifier
+                ) {
+                    Icon(
+                        MelodiaIcons.SkipPrevious,
+                        contentDescription = null,
+                        tint = if (isPersonalFm) MelodiaColors.TextSecondary.copy(alpha = 0.35f) else MelodiaColors.TextPrimary,
+                        modifier = Modifier.size(metrics.transportIconSize)
+                    )
+                }
+                PlayPauseFab(isPlaying, onTogglePlay, scale = metrics.scale)
+                MelodiaIconButton(onClick = onPlayNext, style = MelodiaPress.Transport, modifier = transportModifier) {
+                    Icon(
+                        MelodiaIcons.SkipNext,
+                        contentDescription = null,
+                        tint = MelodiaColors.TextPrimary,
+                        modifier = Modifier.size(metrics.transportIconSize)
+                    )
+                }
+            }
+
+            if (rightKey != null) {
                 PlayerSlotButton(
-                    buttonKey = leftKey,
+                    buttonKey = rightKey,
                     playMode = playMode,
                     onToggleShuffle = onToggleShuffle,
                     onToggleRepeat = onToggleRepeat,
@@ -144,60 +210,14 @@ fun PlaybackControls(
                     sleepTimerActive = sleepTimerActive,
                     onSleepTimerClick = onSleepTimerClick,
                     onDislikeNotSupported = onDislikeNotSupported,
-                    modifier = Modifier.offset(x = (-10).dp)
+                    iconSize = metrics.modeIconSize,
+                    modifier = Modifier
+                        .offset(x = metrics.slotOffset)
+                        .size(metrics.slotSize)
                 )
+            } else {
+                Spacer(Modifier.size(metrics.slotSize))
             }
-        } else {
-            Spacer(Modifier.size(ModeButtonSlot))
-        }
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val outlined = outlinedControls
-            val transportOutline = if (outlined) Modifier.border(1.dp, MelodiaColors.Outline, CircleShape) else Modifier
-            MelodiaIconButton(
-                onClick = onPlayPrevious,
-                enabled = !isPersonalFm,
-                style = MelodiaPress.Transport,
-                modifier = transportOutline
-            ) {
-                Icon(
-                    MelodiaIcons.SkipPrevious,
-                    contentDescription = null,
-                    tint = if (isPersonalFm) MelodiaColors.TextSecondary.copy(alpha = 0.35f) else MelodiaColors.TextPrimary,
-                    modifier = Modifier.size(46.dp)
-                )
-            }
-            PlayPauseFab(isPlaying, onTogglePlay)
-            MelodiaIconButton(onClick = onPlayNext, style = MelodiaPress.Transport, modifier = transportOutline) {
-                Icon(MelodiaIcons.SkipNext, contentDescription = null, tint = MelodiaColors.TextPrimary, modifier = Modifier.size(46.dp))
-            }
-        }
-
-        if (rightKey != null) {
-            PlayerSlotButton(
-                buttonKey = rightKey,
-                playMode = playMode,
-                onToggleShuffle = onToggleShuffle,
-                onToggleRepeat = onToggleRepeat,
-                isPersonalFm = isPersonalFm,
-                onTrashFm = onTrashFm,
-                isLiked = isLiked,
-                onToggleLike = onToggleLike,
-                isHeartModeActive = isIntelligencePreferred || isIntelligence,
-                isHeartModeAvailable = isHeartModeAvailable,
-                onToggleIntelligence = onToggleIntelligence,
-                onSeekBack = onSeekBack,
-                onSeekForward = onSeekForward,
-                sleepTimerActive = sleepTimerActive,
-                onSleepTimerClick = onSleepTimerClick,
-                onDislikeNotSupported = onDislikeNotSupported,
-                modifier = Modifier.offset(x = 10.dp)
-            )
-        } else {
-            Spacer(Modifier.size(ModeButtonSlot))
         }
     }
 }
@@ -483,10 +503,52 @@ fun PlaybackControlRow(
     }
 }
 
-// 与图标按钮同宽的占位
-private val ModeButtonSlot = 40.dp
+private val TransportBaseGap = 28.dp
+private val TransportMinGap = 8.dp
+private val SlotButtonBaseSize = 40.dp
+private val TransportButtonBaseSize = 40.dp
+private val TransportIconBaseSize = 46.dp
+private val ModeIconBaseSize = 28.dp
+private val PlayFabBaseSize = 72.dp
+private val SlotHorizontalOffset = 10.dp
+private const val MinControlScale = 0.6f
 
-// 播客倍速胶囊：置于底部操作行正中，原速保持柔和描边质感，非原速以主题强调色点亮
+internal data class PlaybackControlsMetrics(
+    val scale: Float,
+    val transportGap: Dp,
+    val slotSize: Dp,
+    val transportButtonSize: Dp,
+    val transportIconSize: Dp,
+    val modeIconSize: Dp,
+    val slotOffset: Dp
+)
+
+// 宽度不足时优先收窄中间间距，极窄场景再整体等比缩放，避免压扁下一曲或挤掉右槽位
+internal fun calculatePlaybackControlsMetrics(containerWidth: Dp): PlaybackControlsMetrics {
+    val innerWidth = (containerWidth - MelodiaSpacing.lg * 2).coerceAtLeast(0.dp)
+    val baseButtonsWidth = SlotButtonBaseSize * 2 + TransportButtonBaseSize * 2 + PlayFabBaseSize
+    val minUnscaledInnerWidth = baseButtonsWidth + TransportMinGap * 2
+    val scale: Float
+    val transportGap: Dp
+    if (innerWidth >= minUnscaledInnerWidth) {
+        scale = 1f
+        transportGap = ((innerWidth - baseButtonsWidth) / 2f).coerceIn(TransportMinGap, TransportBaseGap)
+    } else {
+        scale = (innerWidth / minUnscaledInnerWidth).coerceIn(MinControlScale, 1f)
+        transportGap = TransportMinGap * scale
+    }
+    return PlaybackControlsMetrics(
+        scale = scale,
+        transportGap = transportGap,
+        slotSize = SlotButtonBaseSize * scale,
+        transportButtonSize = TransportButtonBaseSize * scale,
+        transportIconSize = TransportIconBaseSize * scale,
+        modeIconSize = ModeIconBaseSize * scale,
+        slotOffset = SlotHorizontalOffset * scale
+    )
+}
+
+// 播客倍速胶囊：与输出设备图标成组靠左展示，保持中性白系配色，非原速适度提亮以与原速区分
 @Composable
 fun PodcastSpeedChipButton(
     speed: Float,
@@ -494,16 +556,15 @@ fun PodcastSpeedChipButton(
     modifier: Modifier = Modifier
 ) {
     val active = PodcastSpeedPolicy.toTenth(speed) != PodcastSpeedPolicy.DEFAULT_TENTH
-    val accent = MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp)
             .pressable(MelodiaPress.Pill, shape = CircleShape, onClick = onClick)
             .clip(CircleShape)
-            .background(if (active) MelodiaColors.AccentContainer else MelodiaColors.Fill)
+            .background(if (active) MelodiaColors.Selected else MelodiaColors.Fill)
             .border(
                 width = 1.dp,
-                color = if (active) accent.copy(alpha = 0.72f) else MelodiaColors.Outline,
+                color = if (active) MelodiaColors.TextSecondary.copy(alpha = 0.45f) else MelodiaColors.Outline,
                 shape = CircleShape
             )
             .padding(horizontal = 11.dp, vertical = 5.dp),
@@ -511,7 +572,7 @@ fun PodcastSpeedChipButton(
     ) {
         Text(
             text = PodcastSpeedPolicy.format(speed),
-            color = if (active) MelodiaColors.AccentText else MelodiaColors.TextSecondary,
+            color = if (active) MelodiaColors.TextPrimary else MelodiaColors.TextSecondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1

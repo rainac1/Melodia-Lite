@@ -44,6 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.lin0721.linmusic.core.source.ArchiveScript
 import com.lin0721.linmusic.core.ui.components.ToastManager
 import com.lin0721.linmusic.core.source.LxPluginInfo
@@ -128,6 +129,7 @@ class SettingsViewModel(
     val showPlaybackQuality = settingsPreferences.showPlaybackQuality.asState(false)
     val showPlaybackSource = settingsPreferences.showPlaybackSource.asState(false)
     val showSongMaxQuality = settingsPreferences.showSongMaxQuality.asState(false)
+    val showSongVipBadge = settingsPreferences.showSongVipBadge.asState(true)
 
     val mobileQuality = settingsPreferences.mobileQuality.asState("standard")
     val downloadQuality = settingsPreferences.downloadQuality.asState("lossless")
@@ -429,6 +431,7 @@ class SettingsViewModel(
 
     fun updateShowPlaybackSource(show: Boolean) = launchSave { settingsPreferences.saveShowPlaybackSource(show) }
     fun updateShowSongMaxQuality(show: Boolean) = launchSave { settingsPreferences.saveShowSongMaxQuality(show) }
+    fun updateShowSongVipBadge(show: Boolean) = launchSave { settingsPreferences.saveShowSongVipBadge(show) }
 
     fun updateMobileQuality(quality: String) = launchSave { settingsPreferences.saveMobileQuality(quality) }
     fun updateDownloadQuality(quality: String) = launchSave { settingsPreferences.saveDownloadQuality(quality) }
@@ -703,7 +706,7 @@ class SettingsViewModel(
     fun clearApplicationCache(context: Context) {
         viewModelScope.launch {
             _isLoading.value = true
-            runCatching {
+            withContext(Dispatchers.IO) { runCatching {
                 // 0. 清理 ExoPlayer 媒体缓存
                 AudioCacheManager.clearCache(context)
 
@@ -732,7 +735,7 @@ class SettingsViewModel(
                 context.getExternalFilesDir(null)?.let { dir ->
                     File(dir, "updates").listFiles()?.forEach { it.deleteRecursively() }
                 }
-            }.onFailure { AppLogger.e(TAG, "清理应用缓存失败", it) }
+            }.onFailure { AppLogger.e(TAG, "清理应用缓存失败", it) } }
             _audioCacheSize.value = 0L
             _imageCacheSize.value = 0L
             _logCacheSize.value = 0L

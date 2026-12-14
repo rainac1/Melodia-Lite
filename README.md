@@ -9,18 +9,18 @@
 >
 > - **仅保留 Android 端**：删除桌面端模块、桌面源集与测试、Windows 打包及官网站点
 > - **移除歌词系统**：删除歌词运行时与 UI、Karaoke 逐帧渲染、悬浮歌词、外部歌词源、播放器歌词分享入口与歌词设置
-> - **静态播放页**：删除播放器动态背景与逐帧 Mesh 动画，改为静态渐变背景
+> - **静态播放页**：删除播放器动态背景、逐帧 Mesh 动画、动态封面视频、MV 视频背景与视频磁盘缓存，改为静态封面与静态渐变背景
 > - **精简原生插件**：移除 `plugin-api` 原生插件实现（共享层保留 `NativePluginHost` 接口与被动配置模型，Android 端注入为 `null`）
 > - **收敛后台调度**：后台停止下一首预取、封面预载、相似漫游、响度分析与边听边存调度，降低进度轮询与状态落盘频率，并拉长播放器与 AudioTrack 缓冲
 >
-> 为控制后续跟进上游的维护成本，共享层与代码结构尽量与上游保持一致，仅移除上述功能在 Android 端的主动实现（详细策略与参数见 [功耗说明](docs/power-saving.md)）。当前已合入上游 **v2.5.1**（`21e03c38`）：全链路 Android/共享层中英双语国际化、歌单/专辑/歌手按需分享卡片与多平台深链、平板双卡片延伸至手势条开关、播放控制与每日推荐桌面小组件（移除歌词小组件，日推定时刷新仅在放置组件后按需调度）、纯 Kotlin X25519 与发布包体积优化、播客 `-15s/+15s` 对称快进退与进度记忆续播、重复点击当前曲目切换暂停/继续、二维码与多平台深链分享卡片、酷狗多平台账号/混排歌单与共享层补齐、DLNA 投屏（按需发现/投放）、新版每日推荐与风格/历史日推、播放页按钮自定义与心动模式、云盘多选批量操作、本地歌单与 Store 缓存架构、听歌识曲磁贴长按直达，以及自绘线性图标、局域网联动（默认关闭）、ffmpeg 按需解码组件、实际流音质详情与列表最高音质本地缓存、LUFS 音量平衡、私信/消息页、一起听、私人 FM、外链识别、通知栏按钮自定义、界面精简开关、预见式返回等能力均已同步。
+> 为控制后续跟进上游的维护成本，共享层与代码结构尽量与上游保持一致，仅移除上述功能在 Android 端的主动实现（详细策略与参数见 [功耗说明](docs/power-saving.md)）。当前已合入上游 **v2.6.0-beta.1**（`fc59c9cf`）：酷狗首页音乐页与酷狗个人主页、酷狗歌单/专辑/排行榜下载、歌曲列表右滑快速加入播放队列、歌曲行 VIP 徽标显示开关、歌手页直接展示全部歌曲、播客队列默认按时间正序、播放页底部栏对称/自定义排序与宽屏适配、平板播放面板防点击穿透、多歌手选择面板头像显示、搜索框选字与联想专辑封面修复、私信会话闪退修复，以及开源许可证同步为 GNU GPL v3.0 与上游仓库引用更新（未引入动态封面视频、MV 视频背景与视频磁盘缓存）；此前已同步的全链路 Android/共享层中英双语国际化、歌单/专辑/歌手按需分享卡片与多平台深链、平板双卡片延伸至手势条开关、播放控制与每日推荐桌面小组件（移除歌词小组件，日推定时刷新仅在放置组件后按需调度）、纯 Kotlin X25519 与发布包体积优化、播客 `-15s/+15s` 对称快进退与进度记忆续播、重复点击当前曲目切换暂停/继续、二维码与多平台深链分享卡片、酷狗多平台账号/混排歌单与共享层补齐、DLNA 投屏（按需发现/投放）、新版每日推荐与风格/历史日推、播放页按钮自定义与心动模式、云盘多选批量操作、本地歌单与 Store 缓存架构、听歌识曲磁贴长按直达，以及自绘线性图标、局域网联动（默认关闭）、ffmpeg 按需解码组件、实际流音质详情与列表最高音质本地缓存、LUFS 音量平衡、私信/消息页、一起听、私人 FM、外链识别、通知栏按钮自定义、界面精简开关、预见式返回等能力均已保留。
 >
-> 这些取舍会导致部分功能缺失或与上游行为不同，不适合需要桌面端、歌词展示或原生插件扩展的场景。完整功能请以上游原仓库为准。
+> 这些取舍会导致部分功能缺失或与上游行为不同，不适合需要桌面端、歌词展示、动态视频背景或原生插件扩展的场景。完整功能请以上游原仓库为准。
 
-[![Upstream Release](https://img.shields.io/github/v/release/rinchao0721/Melodia?label=upstream&style=flat-square&color=blue)](https://github.com/rinchao0721/Melodia/releases)
+[![Upstream Release](https://img.shields.io/github/v/release/ShuiGongYU/Melodia?label=upstream&style=flat-square&color=blue)](https://github.com/ShuiGongYU/Melodia/releases)
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-green?style=flat-square)](RELEASE_SIGNING.md)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.x-purple?style=flat-square)](https://kotlinlang.org)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/License-GPLv3-blue?style=flat-square)](LICENSE)
 
 [功耗说明](docs/power-saving.md) · [签名与发版](RELEASE_SIGNING.md) · [插件格式](docs/plugin-format.md) · [皮肤格式](docs/skin-format.md) · [插件目录](docs/plugin-catalog.md)
 </div>
@@ -54,9 +54,9 @@
 ## 下载与反馈
 
 - **本 Fork 构建**：可在仓库的 GitHub Actions 手动运行 `Release` 工作流产出签名 APK，或按下方说明本地编译（详见 [RELEASE_SIGNING.md](RELEASE_SIGNING.md)）
-- **上游原版安装包**：前往上游 [GitHub Releases](https://github.com/rinchao0721/Melodia/releases) 获取（以下为上游社区与反馈渠道）
+- **上游原版安装包**：前往上游 [GitHub Releases](https://github.com/ShuiGongYU/Melodia/releases) 获取（以下为上游社区与反馈渠道）
 - **上游蓝奏云**：https://wware.lanzn.com/b01gic8ioj 密码:cem2
-- **上游缺陷与建议**：[GitHub Issues](https://github.com/rinchao0721/Melodia/issues)
+- **上游缺陷与建议**：[GitHub Issues](https://github.com/ShuiGongYU/Melodia/issues)
 - **上游交流 QQ 群**：`331832966`
 - **上游 Telegram**：https://t.me/+OZRD58lnMy85NjE0
 
@@ -64,8 +64,8 @@
 
 ## 插件
 
-- **插件仓库**：[rinchao0721/melodia-plugins](https://github.com/rinchao0721/melodia-plugins)
-- **在线浏览与下载**：<https://rinchao0721.github.io/melodia-plugins/>
+- **插件仓库**：[ShuiGongYU/melodia-plugins](https://github.com/ShuiGongYU/melodia-plugins)
+- **在线浏览与下载**：<https://shuigongyu.github.io/melodia-plugins/>
 - **插件规范**：[docs/plugin-format.md](docs/plugin-format.md)；目录格式见 [docs/plugin-catalog.md](docs/plugin-catalog.md)
 
 ---
