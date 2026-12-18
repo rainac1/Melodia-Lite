@@ -121,7 +121,6 @@ fun LazyListScope.fullPlayerPlaybackSection(
                 nextKey = nextKey,
                 queueTarget = queueTarget,
                 coverExtraInset = coverExtraInset,
-                baseCoverPadding = baseCoverPadding,
                 onToggleSidebarFullscreen = onToggleSidebarFullscreen,
                 isSidebarFullscreen = isSidebarFullscreen,
                 onPlaylistClick = onPlaylistClick,

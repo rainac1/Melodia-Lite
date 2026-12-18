@@ -52,7 +52,7 @@ val releaseVersionCode = requiredVersionProperty("releaseVersionCode").toIntOrNu
 android {
     namespace = "com.lin0721.linmusic"
     compileSdk {
-        version = release(36) {
+        version = release(37) {
             minorApiLevel = 1
         }
     }

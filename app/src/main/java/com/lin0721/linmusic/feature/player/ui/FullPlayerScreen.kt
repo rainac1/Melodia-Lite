@@ -1145,6 +1145,7 @@ private fun FullPlayerScreenContent(
             defaultDownloadQuality = defaultDownloadQuality,
             askDownloadQuality = askDownloadQuality,
             isPodcast = podcast.isPodcast,
+            isCloudSong = matchedQueueItem?.cloudFileId != null,
             podcastProgress = queuePodcastProgress,
             currentPositionFlow = viewModel.playerManager.currentPosition,
             currentDurationMs = duration,

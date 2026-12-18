@@ -105,6 +105,7 @@ enum class SettingsSubMenu(val icon: ImageVector) {
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    onOpenEqualizer: () -> Unit = {},
     viewModel: SettingsViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
@@ -209,7 +210,8 @@ fun SettingsScreen(
                         SubMenuContent(
                             subMenu = subMenu,
                             viewModel = viewModel,
-                            context = context
+                            context = context,
+                            onOpenEqualizer = onOpenEqualizer
                         )
                     }
                 }
@@ -344,7 +346,8 @@ private fun MainSettingsMenu(
 private fun SubMenuContent(
     subMenu: SettingsSubMenu,
     viewModel: SettingsViewModel,
-    context: Context
+    context: Context,
+    onOpenEqualizer: () -> Unit
 ) {
     val localMode by viewModel.isLocalMode.collectAsStateWithLifecycle()
     Box(
@@ -357,7 +360,7 @@ private fun SubMenuContent(
             SettingsSubMenu.LOCAL_SCAN -> LocalMusicSettingsContent(
                 contentPadding = PaddingValues(top = 8.dp, bottom = LocalBottomOverlayInset.current + 16.dp)
             )
-            SettingsSubMenu.PLAYBACK -> PlaybackSettingsView(viewModel)
+            SettingsSubMenu.PLAYBACK -> PlaybackSettingsView(viewModel, onOpenEqualizer = onOpenEqualizer)
             SettingsSubMenu.QUALITY_SOURCES -> SettingsMergedPage {
                 AudioQualitySettingsView(viewModel)
                 AudioSourcesSettingsView(viewModel)

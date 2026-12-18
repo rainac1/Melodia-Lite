@@ -48,6 +48,7 @@ class CommonSettingsViewModel(
     val downloadQuality = settingsPreferences.downloadQuality.asState("lossless")
     val askDownloadQuality = settingsPreferences.askDownloadQuality.asState(true)
     val downloadFallbackHighestQuality = settingsPreferences.downloadFallbackHighestQuality.asState(false)
+    val autoPlayNext = settingsPreferences.autoPlayNext.asState(true)
     val autoPlayOnStartup = settingsPreferences.autoPlayOnStartup.asState(false)
     val previousRestartsTrack = settingsPreferences.previousRestartsTrack.asState(true)
     val crossfadeEnabled = settingsPreferences.crossfadeEnabled.asState(false)
@@ -108,6 +109,8 @@ class CommonSettingsViewModel(
 
     fun updateDownloadFallbackHighestQuality(enabled: Boolean) =
         launchSave { settingsPreferences.saveDownloadFallbackHighestQuality(enabled) }
+
+    fun updateAutoPlayNext(enabled: Boolean) = launchSave { settingsPreferences.saveAutoPlayNext(enabled) }
 
     fun updateAutoPlayOnStartup(enabled: Boolean) = launchSave { settingsPreferences.saveAutoPlayOnStartup(enabled) }
 

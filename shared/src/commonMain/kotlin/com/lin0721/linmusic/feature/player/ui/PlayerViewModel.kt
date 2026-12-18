@@ -17,6 +17,7 @@ import com.lin0721.linmusic.core.librarystore.LibraryListStore
 import com.lin0721.linmusic.core.platform.AccountId
 import com.lin0721.linmusic.core.platform.ArtistId
 import com.lin0721.linmusic.core.platform.UnifiedArtist
+import com.lin0721.linmusic.core.download.CLOUD_ORIGINAL_LEVEL
 import com.lin0721.linmusic.core.download.DownloadTrackInfo
 import com.lin0721.linmusic.core.download.SongDownloader
 import com.lin0721.linmusic.core.i18n.AppI18n
@@ -243,6 +244,8 @@ class PlayerViewModel(
                 _toastEvent.emit(AppI18n.current.player.core.toastIncompleteDownloadSongInfo)
                 return@launch
             }
+            // 播客或队列项与请求歌曲不一致时不带云盘 id，避免误下上一首的云盘文件
+            val cloudFileId = currentItem?.takeIf { !isPodcast && it.songId == songId }?.cloudFileId
             songDownloadManager.enqueueSingle(
                 DownloadTrackInfo(
                     songId = songId,
@@ -252,11 +255,18 @@ class PlayerViewModel(
                     coverUrl = coverUrl,
                     albumYear = albumYear,
                     isPodcast = isPodcast,
-                    radioId = radioId
+                    radioId = radioId,
+                    cloudFileId = cloudFileId
                 ),
-                level
+                if (cloudFileId != null) CLOUD_ORIGINAL_LEVEL else level
             )
-            _toastEvent.emit(AppI18n.current.player.core.toastAddedToDownloadQueue(getQualityDisplayName(level)))
+            _toastEvent.emit(
+                if (cloudFileId != null) {
+                    AppI18n.current.playlist.toastAddedToDownloadQueue
+                } else {
+                    AppI18n.current.player.core.toastAddedToDownloadQueue(getQualityDisplayName(level))
+                }
+            )
         }
     }
 
